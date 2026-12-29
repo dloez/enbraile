@@ -59,19 +59,22 @@ export const eventColumns = {
   uncountedAt: seriesEvent.uncountedAt,
 };
 
-type EventRow = { id: string; seriesId: string; userId: string; kind: string; at: Date; data: unknown; uncountedBy: string | null; uncountedAt: Date | null };
+const feedColumns = { ...eventColumns, battle: showdownBattle.logKey };
+
+type EventRow = { id: string; seriesId: string; userId: string; kind: string; at: Date; data: unknown; uncountedBy: string | null; uncountedAt: Date | null; battle?: string | null };
 
 export function parsed(row: EventRow): StoredEvent | null {
   const event = feedEvent.safeParse({ kind: row.kind, data: row.data });
   const uncounted = row.uncountedAt ? { by: row.uncountedBy, at: row.uncountedAt } : null;
-  return event.success ? { id: row.id, seriesId: row.seriesId, userId: row.userId, at: row.at, event: event.data, uncounted } : null;
+  return event.success ? { id: row.id, seriesId: row.seriesId, userId: row.userId, at: row.at, event: event.data, uncounted, battle: row.battle ?? null } : null;
 }
 
 async function eventsOf(seriesIds: string[]): Promise<StoredEvent[]> {
   if (seriesIds.length === 0) return [];
   const rows = await db
-    .select(eventColumns)
+    .select(feedColumns)
     .from(seriesEvent)
+    .leftJoin(showdownBattle, eq(showdownBattle.eventId, seriesEvent.id))
     .where(and(inArray(seriesEvent.seriesId, seriesIds), inArray(seriesEvent.kind, FEED_KINDS)));
   return rows.map(parsed).filter((event) => event !== null);
 }
@@ -277,6 +280,7 @@ feed.get("/", async (c) => {
       event: first.event,
       also: rest.flatMap((event) => (event.event.kind === "capture" ? [{ ...event.event.data, link: pcOf(event) }] : [])),
       evolutions: post.events.flatMap((event) => (event.event.kind === "evolution" ? [{ ...event.event.data, link: pcOf(event, personalIdOf(event)) }] : [])),
+      fallen: first.event.kind === "death" ? post.events.flatMap((event) => (event.event.kind === "death" ? [{ ...event.event.data, link: pcOf(event), uncounted: event.uncounted !== null }] : [])) : [],
       team: teamOf(first).map((pid) => pcOf(first, pid)),
       link: MON_KINDS.has(first.event.kind) ? pcOf(first, personalIdOf(first) ?? (kept ? personalIdOf(kept) : null)) : null,
       mon: monOf(first),
@@ -384,8 +388,9 @@ feed.put("/posts/:key/reaction", async (c) => {
   const reporting = await reportingSeries(reader);
   if (!target || !reporting.some((row) => row.id === target.seriesId)) return c.json({ error: t(c).noPost }, 404);
   const rows = await db
-    .select(eventColumns)
+    .select(feedColumns)
     .from(seriesEvent)
+    .leftJoin(showdownBattle, eq(showdownBattle.eventId, seriesEvent.id))
     .where(and(eq(seriesEvent.seriesId, target.seriesId), eq(seriesEvent.userId, target.userId), inArray(seriesEvent.kind, FEED_KINDS)));
   const post = postsOf(rows.map(parsed).filter((event) => event !== null)).find((one) => one.key === key);
   if (!post) return c.json({ error: t(c).noPost }, 404);

@@ -207,6 +207,7 @@ export const feedPost = z.object({
   event: feedEvent,
   also: z.array(captureData.extend({ link: pcLink })),
   evolutions: z.array(evolutionData.extend({ link: pcLink })),
+  fallen: z.array(deathData.extend({ link: pcLink, uncounted: z.boolean() })),
   link: pcLink.nullable(),
   team: z.array(pcLink),
   mon: z.object({ nickname: z.string(), level: z.int(), pc: z.int().nullable() }).nullable(),
@@ -276,7 +277,7 @@ export const reactionInput = z.object({ glyph: z.enum(REACTIONS).nullable() });
 
 export type Uncounted = { by: string | null; at: Date };
 
-export type StoredEvent = { id: string; seriesId: string; userId: string; at: Date; event: FeedEvent; uncounted: Uncounted | null };
+export type StoredEvent = { id: string; seriesId: string; userId: string; at: Date; event: FeedEvent; uncounted: Uncounted | null; battle: string | null };
 
 export type GroupedPost = { key: string; seriesId: string; userId: string; at: Date; events: StoredEvent[]; nth: number | null; correction: { by: string | null } | null };
 
@@ -294,6 +295,14 @@ export function deathCounts(events: readonly StoredEvent[]): Map<string, number>
 
 function inOrder(a: StoredEvent, b: StoredEvent): number {
   return a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+function joinBattle(post: GroupedPost, event: StoredEvent, nth: number | null): void {
+  const lost = post.events.some((held) => held.event.kind === "blackout");
+  if (lost) post.events.unshift(event);
+  else post.events.push(event);
+  if (!lost) post.nth = event.event.kind === "blackout" ? nth : (nth ?? post.nth);
+  post.at = event.at;
 }
 
 function monKey(event: StoredEvent, personalId: number): string {
@@ -323,6 +332,7 @@ export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
   for (const run of runs.values()) {
     const counts: Partial<Record<FeedKind, number>> = {};
     const chosen = new Set(run.flatMap((event) => (event.event.kind === CHOICE_KIND && event.event.data.personalId !== undefined ? [event.event.data.personalId] : [])));
+    const battles = new Map<string, GroupedPost>();
     let open: GroupedPost | undefined;
     for (const event of run.toSorted(inOrder)) {
       const kind = event.event.kind;
@@ -341,8 +351,12 @@ export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
       }
       const numbered = kind === "shiny" || kind === "blackout" || kind === TOURNAMENT_PC_KIND || countedDeath(event);
       const nth = numbered ? (counts[kind] = (counts[kind] ?? 0) + 1) : null;
-      const post: GroupedPost = { key: event.id, seriesId: event.seriesId, userId: event.userId, at: event.at, events: [event], nth, correction: null };
-      posts.push(post);
+      const battle = kind === "death" || kind === "blackout" ? event.battle : null;
+      const fought = battle === null ? undefined : battles.get(battle);
+      const post: GroupedPost = fought ?? { key: event.id, seriesId: event.seriesId, userId: event.userId, at: event.at, events: [event], nth, correction: null };
+      if (fought) joinBattle(fought, event, nth);
+      else posts.push(post);
+      if (battle !== null) battles.set(battle, post);
       if (kind === "death" && event.uncounted)
         posts.push({ key: `${event.id}${CORRECTION_SUFFIX}`, seriesId: event.seriesId, userId: event.userId, at: event.uncounted.at, events: [event], nth: null, correction: { by: event.uncounted.by } });
       open = kind === "capture" || kind === EVOLUTION_KIND ? post : undefined;

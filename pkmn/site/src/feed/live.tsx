@@ -97,6 +97,10 @@ const t = messages({
     you: "You",
     fell: (nick: string) => `${nick} fell`,
     fellSub: (species: string, foe: string) => `${species}, lost to ${foe}`,
+    fellMany: (n: number) => `${n} Pokémon fell`,
+    deathCount: (n: number) => `${n} deaths`,
+    deathNumbers: "Deaths",
+    numbers: (from: number, to: number) => `No. ${from}–${to}`,
     struckTitle: (nick: string) => `${nick}'s death struck off`,
     struckSub: "An admin took it off the death count",
     byLabel: "By",
@@ -242,6 +246,10 @@ const t = messages({
     you: "Tú",
     fell: (nick: string) => `Cayó ${nick}`,
     fellSub: (species: string, foe: string) => `${species}, ante ${foe}`,
+    fellMany: (n: number) => `Cayeron ${n} Pokémon`,
+    deathCount: (n: number) => `${n} muertes`,
+    deathNumbers: "Muertes",
+    numbers: (from: number, to: number) => `N.º ${from}–${to}`,
     struckTitle: (nick: string) => `La muerte de ${nick} no cuenta`,
     struckSub: "Un admin la quitó del recuento",
     byLabel: "Por",
@@ -444,15 +452,7 @@ function figuresOf(post: FeedPost): Figure[] {
       nickname: mon.nickname,
       pc: pcTarget(post, mon.link),
     }));
-  if (event.kind === "death")
-    return [
-      {
-        species: event.data.species,
-        nickname: event.data.nickname,
-        grey: true,
-        pc: pcTarget(post, post.link),
-      },
-    ];
+  if (event.kind === "death") return post.fallen.map((mon) => ({ species: mon.species, nickname: mon.nickname, grey: true, pc: pcTarget(post, mon.link) }));
   if (event.kind === "shiny") return [{ species: event.data.species, nickname: post.mon?.nickname, shiny: true, pc: pcTarget(post, post.link) }];
   if (event.kind === "gym" || event.kind === "credits") return event.data.team.map((species, i) => ({ species, pc: pcTarget(post, post.team[i] ?? null) }));
   if (event.kind === "mega")
@@ -965,6 +965,21 @@ function contentOf(post: FeedPost): Content {
         where: d.map,
         facts: post.admin ? [{ label: t.byLabel, value: post.admin }] : [],
       };
+    if (post.fallen.length > 1) {
+      const counted = post.fallen.filter((mon) => !mon.uncounted).length;
+      const left = post.fallen.filter((mon) => mon.uncounted).map((mon) => mon.nickname);
+      return {
+        ...none,
+        title: t.fellMany(post.fallen.length),
+        sub: t.fellSub(t.list(post.fallen.map((mon) => mon.species)), d.foe),
+        where: d.map,
+        facts: [
+          { label: t.levels, value: range(post.fallen.map((mon) => mon.level)) },
+          ...(post.nth !== null ? [{ label: counted > 1 ? t.deathNumbers : t.death, value: counted > 1 ? t.numbers(post.nth - counted + 1, post.nth) : t.no(post.nth), ink: "text-stat-up" }] : []),
+          ...(left.length ? [{ label: t.notCounted, value: t.list(left) }] : []),
+        ],
+      };
+    }
     return {
       title: t.fell(d.nickname),
       sub: t.fellSub(d.species, d.foe),
@@ -1224,7 +1239,7 @@ export function LiveItem({ post, time, series, onReact }: { post: FeedPost; time
           <Scene post={post} />
           <span className={cn("absolute top-3 left-3 flex h-6 items-center gap-1.5 rounded-full bg-ink/65 px-2.5 text-[0.6875rem] font-extrabold tracking-[0.12em] uppercase", INK[kind])}>
             <span aria-hidden="true" className="size-1.75 rounded-[2px] bg-current" />
-            {many ? t.catches(post.also.length + 1) : evolved > 1 ? t.evolutions(evolved) : t.kinds[kind]}
+            {many ? t.catches(post.also.length + 1) : post.fallen.length > 1 ? t.deathCount(post.fallen.length) : evolved > 1 ? t.evolutions(evolved) : t.kinds[kind]}
           </span>
           <time dateTime={post.at} className="absolute top-3 right-3 flex h-6 items-center rounded-full bg-ink/65 px-2.5 text-xs font-bold text-foreground tabular-nums">
             {time}

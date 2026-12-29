@@ -17,7 +17,7 @@ import { openTournament, startTournament } from "../api/_lib/tournament.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
 import { tournament, examQuestion, feedReaction, game, gameAction, playerKey, playerState, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { fightReplay } from "../shared/fight-replay.js";
-import { battleLogKey, keepFight, replayUrl } from "../api/_lib/battle-replays.js";
+import { battleLogKey, keepFight, replayUrl, shareFight } from "../api/_lib/battle-replays.js";
 import { battleId } from "../api/_lib/showdown.js";
 import { TOURNAMENT_BROUGHT, TOURNAMENT_TEAM_SIZE, standings } from "../shared/league.js";
 import { seriesPool } from "../api/_lib/series-pool.js";
@@ -1159,7 +1159,7 @@ const GYM_4_LOSS = {
   ],
 };
 
-const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | FeedEvent }[] = [
+const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | FeedEvent; battle?: string }[] = [
   { player: "Red", minutesAgo: 300, event: { kind: "capture", data: { species: "Zoroark", nickname: "Zorro", level: 30, map: "Ruta 19", pc: 27 } } },
   { player: "Blue", minutesAgo: 295, event: { kind: "capture", data: { species: "Pelipper", nickname: "Pico", level: 24, map: "Ruta 12", pc: 18 } } },
   { player: "Red", minutesAgo: 290, event: { kind: "capture", data: { species: "Staraptor", nickname: "Garra", level: 28, map: "Ruta 17", pc: 28 } } },
@@ -1232,7 +1232,11 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | F
   { player: "Red", minutesAgo: 1700, event: { kind: "choice", data: { place: "starter", options: ["Snivy", "Litten", "Froakie"], chosen: 1, nickname: "Litten", level: 5, map: "Pirineos de Kalos", personalId: 3003 } } },
   { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "GARDEVOIRITA", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },
   { player: "Blue", minutesAgo: 1520, event: { kind: "mega", data: { stone: "GYARADOSITA", species: "Gyarados", owned: false, map: "Ruta 11" } } },
-  { player: "Red", minutesAgo: 1560, event: { kind: "blackout", data: { where: "Gym 4", party: ["Hariyama", "Crustle", "Swalot", "Medicham", "Lampent", "Hypno"], gym: 4, fight: GYM_4_LOSS } } },
+  { player: "Red", minutesAgo: 1530, battle: "won", event: { kind: "death", data: { species: "Chansey", nickname: "Nube", level: 25, foe: "Líder Brais", map: "Ruta 13" } } },
+  { player: "Red", minutesAgo: 1528, battle: "won", event: { kind: "death", data: { species: "Pidgeot", nickname: "Brisa", level: 27, foe: "Líder Brais", map: "Ruta 13" } } },
+  { player: "Red", minutesAgo: 1560, battle: "lost", event: { kind: "blackout", data: { where: "Gym 4", party: ["Hariyama", "Crustle", "Swalot", "Medicham", "Lampent", "Hypno"], gym: 4, fight: GYM_4_LOSS } } },
+  { player: "Red", minutesAgo: 1564, battle: "lost", event: { kind: "death", data: { species: "Hariyama", nickname: "Sumo", level: 24, foe: "Líder Brais", map: "Gym 4" } } },
+  { player: "Red", minutesAgo: 1562, battle: "lost", event: { kind: "death", data: { species: "Crustle", nickname: "Crustle", level: 23, foe: "Líder Brais", map: "Gym 4" } } },
   { player: "Blue", minutesAgo: 1600, event: { kind: "death", data: { species: "Sandslash", nickname: "Púas", level: 20, foe: "Wild Onix", map: "Cueva Roca" } } },
   { player: "Red", minutesAgo: 1640, event: { kind: "shiny", data: { species: "Nidoran♀", map: "Ruta 4" } } },
   { player: "Blue", minutesAgo: 1700, event: { kind: "gym", data: { badge: 4, rewards: ["Huevo", "ABOMASNOWITA"], team: ["Pelipper", "Dewgong", "Sandslash", "Luxio"] } } },
@@ -1292,11 +1296,13 @@ async function seedTheFeed(): Promise<string | null> {
   if (held) return null;
   const now = Date.now();
   const ids = new Map<string, string>();
-  const events = seedEvents.flatMap(({ player, minutesAgo, event }) => {
+  const fought: { id: string; battle: string }[] = [];
+  const events = seedEvents.flatMap(({ player, minutesAgo, event, battle }) => {
     const userId = idOf(player);
     if (!userId) return [];
     const id = crypto.randomUUID();
     ids.set(`${player} ${minutesAgo}`, id);
+    if (battle || "fight" in event.data) fought.push({ id, battle: battle ?? id });
     return [{ id, seriesId: row.id, userId, kind: event.kind, at: new Date(now - minutesAgo * 60_000), data: event.data }];
   });
   const reactions = seedReactions.flatMap(({ player, minutesAgo, by, glyph }) => {
@@ -1311,7 +1317,15 @@ async function seedTheFeed(): Promise<string | null> {
   const giver = idOf(admin.name);
   const blue = idOf("Blue");
   const log = fightReplay({ replay: FIGHT_REPLAY });
-  const fights = log === null ? [] : await Promise.all(events.filter((event) => "fight" in event.data).map((event) => keepFight(event.id, log)));
+  const kept = new Map<string, typeof showdownBattle.$inferInsert>();
+  const fights: (typeof showdownBattle.$inferInsert)[] = [];
+  for (const { id, battle } of fought) {
+    if (log === null) break;
+    const held = kept.get(battle);
+    const fight = held ? shareFight(id, held) : await keepFight(id, log);
+    kept.set(battle, fight);
+    fights.push(fight);
+  }
   write((tx) => {
     tx.insert(seriesEvent).values(events).run();
     if (fights.length) tx.insert(showdownBattle).values(fights).run();
