@@ -214,7 +214,7 @@ AMULETS = (
     "AMULETOAGUA",
 )
 FLEE_ITEMS = ("FLUFFYTAIL",)
-REMOVED_ITEMS = ("NUDILLOPUAS",)
+REMOVED_ITEMS = ("NUDILLOPUAS", "PUNZASFERA")
 BANNED_ITEMS = (*VITAMIN_KIND, *AMULETS, *FLEE_ITEMS, *REMOVED_ITEMS)
 MINTS = (
     "HASTYMINT",
@@ -4286,8 +4286,8 @@ def check_random_items(session: Session, result: CheckResult) -> None:
     game_let_in = [name for name, out in zip(BANNED_ITEMS, game_excluded, strict=True) if not out]
     result.expect(
         not let_in,
-        f"{len(BANNED_ITEMS)} Poción Brillante, vitamins, IV and EV items, Amuletos, Cola Skitty and "
-        f"Nudillo Púas kept out of the random "
+        f"{len(BANNED_ITEMS)} Poción Brillante, vitamins, IV and EV items, Amuletos, Cola Skitty, "
+        f"Nudillo Púas and Punzasfera kept out of the random "
         f"item pool, {len(game_let_in)} of them let in by Z's own list"
         + (f"; let in: {', '.join(let_in)}" if let_in else ""),
     )
