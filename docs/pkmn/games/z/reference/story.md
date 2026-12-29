@@ -142,7 +142,7 @@ The items page's stage ([Site Series](../../../site/explanation/series.md#the-st
 | 11 and 12 | Villa Pokemon (gym 12), Pueblo Sanguino (gym 11's circus), Campamento de Crisanto (from Batalla de Kalos Este), and, by doubt, Ruta 21 and Expansiones de Luminalia, whose transfers from Ruta 16's gatehouse (240/6) and from Luminalia Norte and two gatehouses (163/7, 363, 364/1) need no switch, so whatever holds them back is not in the transfer |
 | El Arma Definitiva | Pueblo Cromlech, Bahía Azul (from Ruta 24), Columna Lanza, Corazón del Arma |
 
-Some maps can be walked into before the gym their trainers belong to, and the items page shows them from then (`OPENS_BY_STRETCH`), each way in read on 2026-12-24 from the game's data, not played:
+Some maps can be walked into before the gym their trainers belong to, and the items page shows them from then (`OPENS_BY_STRETCH`; Estación de Servicio in `MAPS_BY_STRETCH`), each way in read on 2026-12-24 from the game's data, not played:
 
 | Opens in stretch | Maps | Way in |
 |------------------|------|--------|

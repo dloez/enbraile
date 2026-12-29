@@ -724,12 +724,12 @@ export const PLACES_BY_STRETCH: Readonly<Record<number, readonly string[]>> = {
 
 export const MAPS_BY_STRETCH: Readonly<Record<number, readonly number[]>> = {
   1: [2],
+  5: [130, 131, 357],
 };
 
 export const OPENS_BY_STRETCH: Readonly<Record<number, readonly number[]>> = {
   2: [35, 36, 37, 38],
   4: [83, 116, 121, 128],
-  5: [130, 131, 357],
 };
 
 export const STRETCHES = [...new Set(Object.keys(AREAS_BY_STRETCH).map(Number))].sort((a, b) => a - b);
