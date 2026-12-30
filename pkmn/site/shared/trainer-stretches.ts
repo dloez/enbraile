@@ -730,6 +730,7 @@ export const MAPS_BY_STRETCH: Readonly<Record<number, readonly number[]>> = {
 export const OPENS_BY_STRETCH: Readonly<Record<number, readonly number[]>> = {
   2: [35, 36, 37, 38],
   4: [83, 116, 121, 128],
+  9: [335, 336, 337],
 };
 
 export const STRETCHES = [...new Set(Object.keys(AREAS_BY_STRETCH).map(Number))].sort((a, b) => a - b);

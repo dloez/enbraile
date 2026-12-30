@@ -142,7 +142,7 @@ The items page's stage ([Site Series](../../../site/explanation/series.md#the-st
 | 11 and 12 | Villa Pokemon (gym 12), Pueblo Sanguino (gym 11's circus), Campamento de Crisanto (from Batalla de Kalos Este), and, by doubt, Ruta 21 and Expansiones de Luminalia, whose transfers from Ruta 16's gatehouse (240/6) and from Luminalia Norte and two gatehouses (163/7, 363, 364/1) need no switch, so whatever holds them back is not in the transfer |
 | El Arma Definitiva | Pueblo Cromlech, Bahía Azul (from Ruta 24), Columna Lanza, Corazón del Arma |
 
-Some maps can be walked into before the gym their trainers belong to, and the items page shows them from then (`OPENS_BY_STRETCH`; Estación de Servicio in `MAPS_BY_STRETCH`), each way in read on 2026-12-24 from the game's data, not played:
+Some maps can be walked into before the gym their trainers belong to, or only later than their town, and the items page shows them from then (`OPENS_BY_STRETCH`; Estación de Servicio in `MAPS_BY_STRETCH`), each way in read on 2026-12-24 from the game's data, not played:
 
 | Opens in stretch | Maps | Way in |
 |------------------|------|--------|
@@ -151,6 +151,7 @@ Some maps can be walked into before the gym their trainers belong to, and the it
 | 4 | Ruta 9's south side (121) and its house (83) | Pueblo Bodegón's south exit 113/3, with no condition. The north side (97) stays in 5: the boatman takes two Monedas de Plata, one of them given after gym 4 (113/23, on S211) |
 | 4 | Catacumbas Septentrionales (128) | Casa Grande's boulder 68/11, on S170, set in Chateau Lanto (108) |
 | 5 | Estación de Servicio (130, 131, 357) | Ruta 10's south exit 96/6, with no condition |
+| 9 | The sea and lake floors (335, 336, 337) of Pueblo Acrílico, Pueblo Petroglifo and Ruta 16 | The dives 24/46, 102/52 and 284/25, on S540, set by Rúpico (305/2) before his gym; Surf alone does not dive (read on 2026-12-30) |
 
 How each boundary was placed:
 
