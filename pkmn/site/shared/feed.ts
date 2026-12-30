@@ -17,7 +17,9 @@ export const HATCH_KIND = "hatch";
 
 export const TRADE_KIND = "trade";
 
-const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", EVOLUTION_KIND, HATCH_KIND, CHOICE_KIND, TRADE_KIND, "blackout", "wipe", "revive", "giftItem", "giftPokemon", "giftEgg", TOURNAMENT_PC_KIND, RESET_KIND] as const;
+export const RECEIVED_KIND = "received";
+
+const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", EVOLUTION_KIND, HATCH_KIND, CHOICE_KIND, TRADE_KIND, RECEIVED_KIND, "blackout", "wipe", "revive", "giftItem", "giftPokemon", "giftEgg", TOURNAMENT_PC_KIND, RESET_KIND] as const;
 
 export const FEED_KINDS = [...SAVED_KINDS, CREDITS_KIND, UNFINISHED_KIND] as const;
 
@@ -101,6 +103,16 @@ export const tradeData = z.object({
   personalId,
 });
 
+export const receivedData = z.object({
+  species: text,
+  nickname: text,
+  level: z.int().min(1).max(100),
+  shiny: z.literal(true).optional(),
+  fossil: z.literal(true).optional(),
+  map: text,
+  personalId,
+});
+
 export type TradeData = z.infer<typeof tradeData>;
 
 export const blackoutData = z.object({ where: text, party: z.array(text).max(6), partyIds: personalIds, league: z.literal(true).optional(), gym: z.int().min(1).max(20).optional(), fight: fight.optional() });
@@ -143,6 +155,7 @@ const gameFeedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(HATCH_KIND), data: hatchData }),
   z.object({ kind: z.literal(CHOICE_KIND), data: choiceData }),
   z.object({ kind: z.literal(TRADE_KIND), data: tradeData }),
+  z.object({ kind: z.literal(RECEIVED_KIND), data: receivedData }),
   z.object({ kind: z.literal("blackout"), data: blackoutData }),
   z.object({ kind: z.literal("wipe"), data: wipeData }),
   z.object({ kind: z.literal("revive"), data: reviveData }),

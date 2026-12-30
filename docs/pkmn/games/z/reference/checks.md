@@ -39,7 +39,7 @@ What each `z check` of series 2's package looks at and what it needs to run. The
 | `captures` | One capture per map, legendaries, refused balls and the odds after a missed shiny |
 | `nicknames` | The forced name screen |
 | `replacing` | Cancelling or making a replacement with a full party |
-| `trades` | The trade expert and the characters who trade, none giving a family already had, nor a plain gift |
+| `trades` | The trade expert and the characters who trade, none giving a family already had, nor a plain gift; a gift, a fossil, the prison's Pokémon and the starter each told to the site once |
 | `menus` | The move assistants' menus close with the cancel key |
 | `autosave` | Each event that makes an autosave due |
 | `strong-party` | The strong Pokémon limit |

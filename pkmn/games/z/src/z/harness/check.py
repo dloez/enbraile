@@ -21828,6 +21828,7 @@ owned = $Trainer.owned.dup
 seen = $Trainer.seen.dup
 badges = $Trainer.badges.dup
 trades = world.z_trades
+told_of = [world.z_fossils, world.z_prison_picks, world.z_sync_starter]
 cached = $cachedTrade
 $z_check_said = []
 $z_check_able = []
@@ -21990,6 +21991,32 @@ begin
   $z_check_sent.clear
   send(:pbAddPokemon, other, 5)
   told.push(["gift", nil, $z_check_sent.dup])
+  $z_check_sent.clear
+  $Trainer.party.replace([make.call(species, "L")])
+  ZFossils.revive(:KABUTO, 50)
+  told.push(["fossil", nil, $z_check_sent.dup])
+  $z_check_sent.clear
+  $Trainer.party.replace([make.call(species, "L")])
+  ZPrison.give(0)
+  told.push(["prison", nil, $z_check_sent.dup])
+  $z_check_sent.clear
+  $Trainer.party.replace([])
+  world.z_sync_starter = nil
+  starter = $game_variables[RandomizedChallenge::STATERS_VARIABLES[0]]
+  class << ZSync
+    alias_method :z_check_trades_all, :all_pokemon
+    def all_pokemon
+      $Trainer.party.compact
+    end
+  end
+  begin
+    ZDraw.forcing([starter, 0]) { send(:pbAddPokemon, starter, 5) }
+  ensure
+    class << ZSync
+      alias_method :all_pokemon, :z_check_trades_all
+    end
+  end
+  told.push(["starter", nil, $z_check_sent.dup])
   ask = lambda do
     $Trainer.party.replace([make.call(species, "L"), make.call(other, "L")])
     scripts.each { |script| interpreter.instance_eval(script) }
@@ -22024,6 +22051,7 @@ ensure
   class << ZAutosave
     alias_method :event, :z_check_trades_due
   end
+  world.z_fossils, world.z_prison_picks, world.z_sync_starter = told_of
   $Trainer.party.replace(party)
   $Trainer.owned.replace(owned)
   $Trainer.seen.replace(seen)
@@ -22304,6 +22332,28 @@ def check_trades(session: Session, result: CheckResult) -> None:
         result.expect(
             not any(isinstance(entry, list) and entry[0] == "trade" for entry in sent),
             f"no trade is told of {who}: {sent}",
+        )
+    cases = {who: sent for who, _, sent in told}
+    gift = cases["gift"]
+    received = [entry[1] for entry in gift if isinstance(entry, list) and entry[0] == "received"]
+    result.expect(
+        len(received) == 1
+        and all(received[0].get(key) for key in ("species", "nickname", "level", "map"))
+        and "personalId" in received[0]
+        and "fossil" not in received[0]
+        and "gift" in gift,
+        f"a gift is told once as received, and saved: {gift}",
+    )
+    for who, kinds in (
+        ("fossil", ["received"]),
+        ("prison", ["capture", "choice"]),
+        ("starter", ["choice"]),
+    ):
+        events = [entry for entry in cases[who] if isinstance(entry, list)]
+        result.expect(
+            [kind for kind, _ in events] == kinds
+            and (who != "fossil" or events[0][1].get("fossil") is True),
+            f"the {who}'s Pokémon is told once as {kinds}: {events}",
         )
 
 

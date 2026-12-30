@@ -8,6 +8,7 @@ module ZSync
   HATCH_KIND = "hatch"
   CHOICE_KIND = "choice"
   TRADE_KIND = "trade"
+  RECEIVED_KIND = "received"
   STARTER = "starter"
   PRISON = "prison"
   MILESTONE_KINDS = [GYM_KIND, "arma"]
@@ -401,6 +402,14 @@ try {
     event(TRADE_KIND, data)
   end
 
+  def self.received(pokemon, fossil)
+    data = trade_side(pokemon)
+    data["fossil"] = true if fossil
+    data["map"] = map_name
+    data["personalId"] = pokemon.personalID
+    event(RECEIVED_KIND, data)
+  end
+
   def self.chose(place, options, chosen, pokemon)
     event(CHOICE_KIND, "place" => place, "options" => options.map { |species| text(PBSpecies.getName(species)) },
                        "chosen" => chosen, "nickname" => text(pokemon.name), "level" => pokemon.level,
@@ -415,6 +424,7 @@ try {
     $PokemonGlobal.z_sync_starter = true
     chose(STARTER, options, chosen, pokemon)
     ZAutosave.event(ZAutosave::STARTER)
+    true
   end
 
   def self.reward_names(granted)

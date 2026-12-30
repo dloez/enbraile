@@ -81,10 +81,11 @@ module ZTrades
   end
 
   def self.added(got)
-    return unless @given
+    return false unless @given
     given = @given
     @given = nil
     made_with(given, got)
+    true
   end
 
   def self.refused(message, pokemon)

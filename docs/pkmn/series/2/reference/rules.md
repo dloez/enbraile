@@ -254,7 +254,7 @@ How the menu works (package, [Gym Rewards](../../../games/z/explanation/package-
 
 How the game saves and talks to the site, beside what [The Game](#the-game) says:
 
-- **The autosave is silent (package)** and waits for the battle and the scene around it to end. Besides the events named there it follows a hatch, a gym reward, a Mega Stone got for the first time, the egg of a shiny hatch or of a lost family, El Arma Definitiva entered, the credits, a total wipe and an admin's revive or gift ([The Autosave](../../../games/z/explanation/package-design.md#the-autosave)).
+- **The autosave is silent (package)** and waits for the battle and the scene around it to end. Besides the events named there it follows a hatch, a gym reward, a Mega Stone got for the first time, the egg of a shiny hatch or of a lost family, El Arma Definitiva entered, the credits, a total wipe, a Pokémon the game gives and an admin's revive or gift ([The Autosave](../../../games/z/explanation/package-design.md#the-autosave)).
 - **The game can be played offline (package).** What happens is kept beside the save and sent when there is a connection again; nothing is lost and the player does nothing ([The Sync](../../../games/z/explanation/package-design.md#the-sync)).
 - **Each player's download carries their own key,** by which the site knows whose game it is.
 - **New settings arrive by themselves (package),** with a connection, and apply on the map, out of battle, with the notice "Los ajustes de la Randomlocke se han actualizado a la versión N.". Offline, the game plays on with the last ones it got ([The Site's Settings](../../../games/z/explanation/package-design.md#the-sites-settings)).

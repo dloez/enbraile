@@ -141,6 +141,10 @@ module ZPrison
     event
   end
 
+  def self.giving_now?
+    @giving == true
+  end
+
   def self.giving
     @giving = true
     yield

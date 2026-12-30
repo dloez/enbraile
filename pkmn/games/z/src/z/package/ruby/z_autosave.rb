@@ -21,6 +21,7 @@ module ZAutosave
   STARTER = "starter"
   EVOLUTION = "evolution"
   TRADE = "trade"
+  GIFT = "gift"
   REMOVED = "items removed"
   PROGRESS = "progress"
   PROGRESS_COMMANDS = [121, 122, 123]

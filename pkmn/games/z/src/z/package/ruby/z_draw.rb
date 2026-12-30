@@ -290,12 +290,18 @@ module ZDraw
     @added = nil
     given = yield
     if @added && ZPackage.applied?
-      ZSync.starter(@added)
-      ZTrades.added(@added)
+      gave = ZSync.starter(@added) || ZTrades.added(@added) || ZPrison.giving_now?
+      given_by_game(@added) unless gave
     end
     given
   ensure
     @adding, @added = held
+  end
+
+  def self.given_by_game(pokemon)
+    fossil = ZFossils.reviving?
+    ZSync.received(pokemon, fossil)
+    ZAutosave.event(ZAutosave::GIFT) unless fossil
   end
 
   def self.added(pokemon)

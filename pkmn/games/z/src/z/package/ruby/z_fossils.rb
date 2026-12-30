@@ -13,6 +13,8 @@ module ZFossils
     [/bautizado como/, "¿Me lo das a cambio de uno de mis Pokémon? Ni yo sé cuál te tocará."]
   ]
 
+  @reviving = false
+
   def self.install
     install_hooks
     ZPackage.log("fossils ready: #{REVIVERS.size} revivers, each revival drawn by its number in the game")
@@ -26,9 +28,20 @@ module ZFossils
     ZDraw.fresh([ZDraw::FOSSIL, revived])
   end
 
+  def self.reviving?
+    @reviving
+  end
+
+  def self.reviving
+    @reviving = true
+    yield
+  ensure
+    @reviving = false
+  end
+
   def self.revive(species, level)
     drawn = pick
-    given = ZDraw.forcing(drawn) { send(:pbAddPokemon, species, level) }
+    given = reviving { ZDraw.forcing(drawn) { send(:pbAddPokemon, species, level) } }
     return given unless given
     $PokemonGlobal.z_fossils = revived + 1
     ZPackage.log("revival #{revived}: #{ZCaptures.species_name(drawn[0])} form #{drawn[1]}")

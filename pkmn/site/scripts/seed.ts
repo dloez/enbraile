@@ -1215,6 +1215,8 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | F
   { player: "Blue", minutesAgo: 25, event: { kind: "giftItem", data: { action: "seed-gift-item-blue", item: "RARECANDY", name: "Caramelo Raro", count: 3 } } },
   { player: "Blue", minutesAgo: 20, event: { kind: "giftPokemon", data: { action: "seed-gift-pokemon-blue", species: "Raichu-Alola", nickname: "Surfera", level: 28, shiny: true, pc: false } } },
   { player: "Blue", minutesAgo: 15, event: { kind: "giftEgg", data: { action: "seed-gift-egg-blue" } } },
+  { player: "Red", minutesAgo: 1423, event: { kind: "received", data: { species: "Lapras", nickname: "Barca", level: 30, map: "Ciudad Yantra", personalId: 3013 } } },
+  { player: "Blue", minutesAgo: 1424, event: { kind: "received", data: { species: "Kangaskhan", nickname: "Pedrusco", level: 20, fossil: true, map: "Ciudad Relieve", personalId: 3014 } } },
   { player: "Red", minutesAgo: 1425, event: { kind: "trade", data: { species: "Dragonair", nickname: "Lazo", level: 34, gave: { species: "Raticate", nickname: "Colmillo", level: 34 }, trader: "Le Prodige", map: "Ruta 13", personalId: 3009 } } },
   { player: "Blue", minutesAgo: 1426, event: { kind: "shiny", data: { species: "Ampharos", map: "Ruta 16", personalId: 3012 } } },
   { player: "Blue", minutesAgo: 1427, event: { kind: "trade", data: { species: "Ampharos", nickname: "Faro", level: 41, shiny: true, gave: { species: "Patrat", nickname: "Vigía", level: 41 }, trader: "Le Prodige", map: "Ruta 16", personalId: 3012 } } },

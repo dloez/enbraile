@@ -46,6 +46,7 @@ const t = messages({
       hatch: "Hatch",
       choice: "Pick",
       trade: "Trade",
+      received: "Gift",
     } satisfies Record<FeedKind, string>,
     lv: (n: number) => `Lv ${n}`,
     caught: "caught",
@@ -144,6 +145,8 @@ const t = messages({
     choseTitle: (species: string) => `Chose ${species}`,
     choseSub: { starter: (others: string) => `Their starter, over ${others}`, prison: (others: string) => `From the prison, over ${others}` } satisfies Record<ChoicePlace, (others: string) => string>,
     tradedSub: (species: string, nick: string, gave: string) => `${species}, traded for ${nick} the ${gave}`,
+    receivedSub: (species: string) => `${species}, a gift in the game`,
+    revivedFossil: (species: string) => `${species}, revived from a fossil`,
     statTotal: "Base stats",
     statsOf: (n: number) => `${n} base stats`,
     trader: "With",
@@ -195,6 +198,7 @@ const t = messages({
       hatch: "Eclosión",
       choice: "Elección",
       trade: "Intercambio",
+      received: "Regalo",
     },
     lv: (n: number) => `Nv ${n}`,
     caught: "capturó a",
@@ -293,6 +297,8 @@ const t = messages({
     choseTitle: (species: string) => `Eligió a ${species}`,
     choseSub: { starter: (others: string) => `Su inicial, antes que ${others}`, prison: (others: string) => `En la prisión, antes que ${others}` },
     tradedSub: (species: string, nick: string, gave: string) => `${species}, a cambio de ${nick}, su ${gave}`,
+    receivedSub: (species: string) => `${species}, un regalo del juego`,
+    revivedFossil: (species: string) => `${species}, revivido de un fósil`,
     statTotal: "Stats base",
     statsOf: (n: number) => `${n} de stats base`,
     trader: "Con",
@@ -344,6 +350,7 @@ const TINT: Record<FeedKind, string> = {
   hatch: "--stat-down",
   choice: "--coral",
   trade: "--player-7",
+  received: "--spot-gift",
 };
 
 const INK: Record<FeedKind, string> = {
@@ -366,6 +373,7 @@ const INK: Record<FeedKind, string> = {
   hatch: "text-stat-down",
   choice: "text-coral",
   trade: "text-player-7",
+  received: "text-spot-gift",
 };
 
 const FEET: Readonly<Record<string, readonly number[]>> = spriteFeet;
@@ -481,7 +489,7 @@ function figuresOf(post: FeedPost): Figure[] {
       { species: event.data.species, nickname: event.data.nickname, shiny: event.data.shiny, pc: pcTarget(post, post.link) },
     ];
   if (event.kind === "giftEgg") return [{ species: EGG_SPECIES, stranger: true }];
-  if (event.kind === "giftPokemon")
+  if (event.kind === "giftPokemon" || event.kind === "received")
     return [
       {
         species: event.data.species,
@@ -1051,6 +1059,14 @@ function contentOf(post: FeedPost): Content {
       ...none,
       title: event.data.nickname,
       sub: [t.hatchedSub(event.data.species), ...(event.data.another ? [t.anotherEgg] : [])].join(" · "),
+      where: event.data.map,
+      facts: [{ label: t.level, value: String(event.data.level) }],
+    };
+  if (event.kind === "received")
+    return {
+      ...none,
+      title: event.data.nickname,
+      sub: event.data.fossil ? t.revivedFossil(event.data.species) : t.receivedSub(event.data.species),
       where: event.data.map,
       facts: [{ label: t.level, value: String(event.data.level) }],
     };

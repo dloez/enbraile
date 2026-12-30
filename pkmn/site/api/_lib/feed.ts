@@ -106,11 +106,11 @@ function teamOf(event: StoredEvent): (number | null)[] {
   return [];
 }
 
-const MON_KINDS = new Set(["capture", "death", "shiny", "revive", "giftPokemon", "evolution", "hatch", "choice", "trade"]);
+const MON_KINDS = new Set(["capture", "death", "shiny", "revive", "giftPokemon", "evolution", "hatch", "choice", "trade", "received"]);
 
 function personalIdOf(event: StoredEvent): number | null {
   const { kind, data } = event.event;
-  return kind === "capture" || kind === "death" || kind === "shiny" || kind === "revive" || kind === "giftPokemon" || kind === "evolution" || kind === "hatch" || kind === "choice" || kind === "trade" ? (data.personalId ?? null) : null;
+  return kind === "capture" || kind === "death" || kind === "shiny" || kind === "revive" || kind === "giftPokemon" || kind === "evolution" || kind === "hatch" || kind === "choice" || kind === "trade" || kind === "received" ? (data.personalId ?? null) : null;
 }
 
 type HeldReaction = { eventId: string; userId: string; glyph: Reaction; reactedAt: Date };
@@ -210,7 +210,7 @@ feed.get("/", async (c) => {
     let best: { gap: number; event: StoredEvent } | null = null;
     for (const event of events) {
       if (event.userId !== shiny.userId || event.seriesId !== shiny.seriesId) continue;
-      const kept = (event.event.kind === "capture" && event.event.data.species === species) || (event.event.kind === "giftPokemon" && event.event.data.shiny && event.event.data.species === species);
+      const kept = ((event.event.kind === "capture" || event.event.kind === "received") && event.event.data.species === species) || (event.event.kind === "giftPokemon" && event.event.data.shiny && event.event.data.species === species);
       const gap = Math.abs(event.at.getTime() - shiny.at.getTime());
       if (kept && gap <= SHINY_MATCH_MS && (!best || gap < best.gap) && ![...paired.values()].includes(event)) best = { gap, event };
     }
@@ -253,7 +253,7 @@ feed.get("/", async (c) => {
     const held = paired.get(shiny.id);
     if (!held) return null;
     if (held.event.kind === "capture") return { nickname: held.event.data.nickname, level: held.event.data.level, pc: held.event.data.pc };
-    if (held.event.kind === "giftPokemon") return { nickname: held.event.data.nickname, level: held.event.data.level, pc: null };
+    if (held.event.kind === "giftPokemon" || held.event.kind === "received") return { nickname: held.event.data.nickname, level: held.event.data.level, pc: null };
     return null;
   };
 
