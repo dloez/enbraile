@@ -48,6 +48,10 @@ export function strongLimitOf(held: HeldSettings | null): StrongLimit | null {
 
 export type CapAt = { badges: readonly boolean[] } | { gym: number };
 
+export function capAt(gym: number | null, badges: readonly boolean[]): CapAt {
+  return gym === null ? { badges } : { gym };
+}
+
 export async function capsOf(seriesIds: readonly string[]): Promise<(seriesId: string, at: CapAt) => LevelCap | null> {
   const caps = new Map<string, (number | null)[]>();
   for (const id of new Set(seriesIds)) {

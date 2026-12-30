@@ -5,7 +5,7 @@ import { fallenAcross, type JourneyPage } from "../../shared/journey.js";
 import type { PcPage } from "../../shared/pc.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { POINTS_PER_COMBAT, POINTS_PER_WIN } from "../../shared/league.js";
-import type { SeriesListItem, SeriesPage } from "../../shared/series.js";
+import { gymOf, type SeriesListItem, type SeriesPage } from "../../shared/series.js";
 import type { SeriesRulesPage } from "../../shared/series-rules.js";
 import { buildGen } from "../../shared/games.js";
 import { db } from "./db.js";
@@ -15,7 +15,7 @@ import { findRules, findShown, gameOf, seriesListed, mayUpload, milestonesOf, pl
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
-import { capsOf, heldOf, levelCapsOf, rewardItemsOf, strongLimitOf } from "./settings.js";
+import { capAt, capsOf, heldOf, levelCapsOf, rewardItemsOf, strongLimitOf } from "./settings.js";
 import { hasItemMaps } from "./map-items.js";
 import { buildFor } from "./player-keys.js";
 import { liveOf, stateOf } from "./live.js";
@@ -200,7 +200,7 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
     source: live ? liveSourceId(row.id, playerId) : held ? (chosen?.snapshotId ?? null) : null,
     pc: data ? (await import("../../shared/describe.js")).describePc(shown ? data : withoutSpreads(data), pockets, strongLimitOf(await heldOf(row.id)), !shown) : null,
     missing: held?.missing ?? null,
-    levelCap: data ? capOf(row.id, { badges: data.trainer.badges }) : null,
+    levelCap: data ? capOf(row.id, capAt(gymOf(chosen?.milestone ?? ""), data.trainer.badges)) : null,
   };
   return c.json(page);
 });
@@ -263,7 +263,7 @@ seriesRoutes.get("/:number/search", async (c) => {
       player,
       milestone,
       source,
-      levelCap: capOf(row.id, { badges }),
+      levelCap: capOf(row.id, capAt(gymOf(milestone ?? ""), badges)),
       mons: describeHolders(pokemonBeforeHidden(db, row.id, player.id, takenAt, pokemon, seen), moves, limit),
     })),
   };

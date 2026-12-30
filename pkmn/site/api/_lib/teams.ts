@@ -48,7 +48,7 @@ import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, revealed,
 import { seesSpreads, slotsWithoutSpreads, withoutSpreads } from "./spreads.js";
 import { tournamentMilestone } from "./milestones.js";
 import { speciesList } from "./snapshot-parts.js";
-import { type CapAt, capsOf, heldOf, strongLimitOf } from "./settings.js";
+import { capAt, capsOf, heldOf, strongLimitOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
 import { beforeHidden, chargeLater, chargeTeam, hadAtLock, hadLive, shortfallOf } from "./team-changes.js";
 import { startTournamentGames, startWhenReady } from "./showdown-ready.js";
@@ -445,10 +445,6 @@ async function pcsOf(ids: readonly string[]): Promise<Map<string, Pc>> {
     .where(inArray(snapshot.id, snapshotIds));
   for (const row of rows) pcs.set(row.id, { pokemon: row.data.pokemon, items: row.data.items, pockets: fightPocketsOf(row.baseBuild), badges: row.data.trainer.badges });
   return pcs;
-}
-
-function capAt(roundGym: number | null, badges: readonly boolean[]): CapAt {
-  return roundGym === null ? { badges } : { gym: roundGym };
 }
 
 type MoveRuling = { rule: MoveRule; capOf: (badges: readonly boolean[]) => LevelCap | null };
@@ -1030,7 +1026,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
         },
         fightPockets: [...fightPocketsOf(s.baseBuild)],
         spreadHidden: !shown,
-        levelCap: league?.kind === "tournament" ? null : capOf(s.seriesId, capAt(roundGym, s.data.trainer.badges)),
+        levelCap: league?.kind === "tournament" ? null : capOf(s.seriesId, capAt(roundGym ?? gymOf(s.milestone ?? ""), s.data.trainer.badges)),
         strongLimit: limits.get(s.seriesId) ?? null,
       };
     }),
