@@ -165,10 +165,15 @@ export const snapshotList = z.array(teamSourceRow);
 
 const strongLimit = z.object({ from: z.int(), upTo: z.int(), most: z.int() });
 
+export const hadChange = z.object({ index: z.int().min(0), ability: id.nullable(), nature: id.nullable() });
+
+export type HadChange = z.infer<typeof hadChange>;
+
 export const teamSource = teamSourceRow.extend({
   gameId: z.string().nullable(),
   snapshot: snapshotSchema,
   missing: exportReport.nullable(),
+  had: z.array(hadChange),
   costs: teamCosts,
   fightPockets: z.array(z.int()),
   spreadHidden: z.boolean(),

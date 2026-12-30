@@ -2,7 +2,7 @@ import type { GameCosts } from "./games.js";
 import { MINI_SETA, mintNature } from "./items.js";
 import type { SheetPokemon, Snapshot } from "./snapshot.js";
 import type { ActionPokemon, ChargedChange } from "./sync.js";
-import { isFree, type TeamSlots } from "./team.js";
+import { type HadChange, isFree, type TeamSlots } from "./team.js";
 
 export type LedgerPokemon = Pick<SheetPokemon, "species" | "ability" | "nature" | "personalId">;
 
@@ -167,21 +167,48 @@ export function withoutHidden(data: Snapshot, hidden: readonly HiddenChange[], k
   return { ...data, items: withItemsBack(data.items, hidden, known), bag: bagBack(data.bag, hidden, known), pokemon: undone(data.pokemon, hidden), fainted: undone(data.fainted, hidden) };
 }
 
+type HadPokemon = LedgerPokemon & Pick<SheetPokemon, "abilities">;
+
+const abilitySlots = (mon: HadPokemon) => [...(mon.abilities?.base ?? []).map((id, at) => ({ id, slot: `base ${at}` })), ...(mon.abilities?.hidden ?? []).map((id, at) => ({ id, slot: `hidden ${at}` }))];
+
+function abilityAs(mon: HadPokemon, now: HadPokemon): string | null {
+  if (now.species === mon.species) return now.ability;
+  const slot = abilitySlots(now).find(({ id }) => id === now.ability)?.slot;
+  if (slot) return abilitySlots(mon).find((one) => one.slot === slot)?.id ?? null;
+  return abilitySlots(mon).some(({ id }) => id === now.ability) ? now.ability : null;
+}
+
+export function hadSince(pokemon: readonly HadPokemon[], live: readonly HadPokemon[]): HadChange[] {
+  const byId = new Map(live.flatMap((mon) => (mon.personalId == null ? [] : [[mon.personalId, mon] as const])));
+  return pokemon.flatMap((mon, index) => {
+    const now = mon.personalId == null ? undefined : byId.get(mon.personalId);
+    if (!now) return [];
+    const as = abilityAs(mon, now);
+    const ability = as === mon.ability ? null : as;
+    const nature = now.nature === mon.nature ? null : now.nature;
+    return ability !== null || nature !== null ? [{ index, ability, nature }] : [];
+  });
+}
+
 export type TeamCharge = { personalId: number; pokemon: ActionPokemon; change: ChargedChange };
 
-export function changesOf(slots: TeamSlots, source: string, view: Snapshot, abilitySetas: number): { charges: TeamCharge[]; setasShort: boolean; mintsShort: boolean } {
+export function changesOf(slots: TeamSlots, source: string, view: Snapshot, abilitySetas: number, had: readonly HadChange[]): { charges: TeamCharge[]; setasShort: boolean; mintsShort: boolean } {
   const charges = slots.flatMap((member): TeamCharge[] => {
     if (!member || isFree(member) || member.source !== source) return [];
     const mon = view.pokemon[member.index];
     if (!mon || mon.species !== member.species || mon.personalId == null) return [];
+    const since = had.find((one) => one.index === member.index);
+    const ability = since?.ability ?? mon.ability;
+    const nature = since?.nature ?? mon.nature;
     const of = { personalId: mon.personalId, pokemon: { species: mon.species, nickname: mon.nickname, level: mon.level } };
     return [
-      ...(member.ability !== null && member.ability !== mon.ability ? [{ ...of, change: { kind: "changeAbility" as const, ability: member.ability, setas: abilitySetas, was: mon.ability } }] : []),
-      ...(member.nature !== null && member.nature !== mon.nature ? [{ ...of, change: { kind: "changeNature" as const, nature: member.nature, was: mon.nature } }] : []),
+      ...(member.ability !== null && member.ability !== mon.ability ? [{ ...of, change: { kind: "changeAbility" as const, ability: member.ability, setas: abilitySetas, was: ability, ...(member.ability === ability ? { had: true as const } : {}) } }] : []),
+      ...(member.nature !== null && member.nature !== mon.nature ? [{ ...of, change: { kind: "changeNature" as const, nature: member.nature, was: nature, ...(member.nature === nature ? { had: true as const } : {}) } }] : []),
     ];
   });
-  const natures = charges.flatMap(({ change }) => (change.kind === "changeNature" ? [change.nature] : []));
-  const setas = charges.reduce((sum, { change }) => (change.kind === "changeAbility" ? sum + change.setas : sum), 0);
+  const paid = charges.filter(({ change }) => !change.had);
+  const natures = paid.flatMap(({ change }) => (change.kind === "changeNature" ? [change.nature] : []));
+  const setas = paid.reduce((sum, { change }) => (change.kind === "changeAbility" ? sum + change.setas : sum), 0);
   return {
     charges,
     setasShort: setas > quantityIn(view.items, MINI_SETA),

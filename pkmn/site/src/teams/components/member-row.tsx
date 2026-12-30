@@ -115,7 +115,7 @@ export function MemberRow({ member, mon, from, focus, glow, editable, pick, natu
   editable: boolean;
   pick?: PickToggle;
   natureFrom: "mint" | "money" | null;
-  setaCost: number;
+  setaCost: number | null;
   moveRule: MoveRule;
   freePool: FreePool;
   saved?: string | null;
@@ -134,7 +134,6 @@ export function MemberRow({ member, mon, from, focus, glow, editable, pick, natu
   const item = member.item ? describeItem({ item: member.item, quantity: 1 }) : null;
   const abilityId = member.ability ?? currentAbility(mon);
   const ability = mon.abilities.find((a) => a.id === abilityId);
-  const costs = from !== null && member.ability !== null;
   const mintTitle = natureFrom === "mint" ? t.mintBag : t.mintMoney;
   const nature = mon.nature;
   const looking = focus === "look";
@@ -224,7 +223,7 @@ export function MemberRow({ member, mon, from, focus, glow, editable, pick, natu
         </Line>
         <Line label={t.ability} on={focus === "ability"} editable={editable} title={ability?.desc} onClick={onAbility}>
           <span className={cn("min-w-0 truncate text-sm font-extrabold", value)}>{ability?.name ?? "—"}</span>
-          {costs && (
+          {setaCost !== null && (
             <span title={t.costs(setasLabel(setaCost))} className="grid size-5 flex-none place-items-center">
               <MiniSeta className="size-4" />
               <span className="sr-only">{t.costs(setasLabel(setaCost))}</span>

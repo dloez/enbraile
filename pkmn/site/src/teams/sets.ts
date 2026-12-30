@@ -8,7 +8,7 @@ import { teamDone, teamPage } from "../../shared/team";
 import { savedSets, type SavedSet, type SetBuild } from "../../shared/set";
 import { liveSlots, memberMon, withNature } from "@/teams/dex";
 import { holding } from "@/teams/summary";
-import { isFree, itemsLeft, naturePrice, ownMon, setasNeeded, type Member, type Slots, type Stocks } from "@/teams/team";
+import { hadAbility, isFree, itemsLeft, naturePrice, ownMon, setasNeeded, type Member, type Slots, type Stocks } from "@/teams/team";
 import { messages } from "../../shared/i18n";
 
 const t = messages({
@@ -95,7 +95,7 @@ export function applySet(slots: Slots, stocks: Stocks, slot: number, set: SavedS
     if (!ability) left.push(t.notItsAbility(name, describeAbility(set.ability).name));
     else if (!ability.current) {
       if (!stock.costs.abilityChange) left.push(t.noAbilityChange(name, ability.name));
-      else if (setasOf(stock.sheet.items) - setasNeeded(next, stocks, member.source, slot) >= stock.costs.abilitySetas) built.ability = ability.id;
+      else if (hadAbility(member, stocks, ability.id) || setasOf(stock.sheet.items) - setasNeeded(next, stocks, member.source, slot) >= stock.costs.abilitySetas) built.ability = ability.id;
       else left.push(t.noSetas(name, ability.name));
     }
   }

@@ -137,7 +137,7 @@ export function MemberCard({ member, mon, from, focus, glow, editable, pick, nat
   editable: boolean;
   pick?: PickToggle;
   natureFrom: "mint" | "money" | null;
-  setaCost: number;
+  setaCost: number | null;
   moveRule: MoveRule;
   freePool: FreePool;
   saved?: string | null;
@@ -156,7 +156,6 @@ export function MemberCard({ member, mon, from, focus, glow, editable, pick, nat
   const current = currentAbility(mon);
   const abilityId = member.ability ?? current;
   const ability = mon.abilities.find((a) => a.id === abilityId);
-  const costs = from !== null && member.ability !== null;
   const mintTitle = natureFrom === "mint" ? t.mintBag : t.mintMoney;
   const looking = focus === "look";
   const lit = focus !== null && !looking;
@@ -308,7 +307,7 @@ export function MemberCard({ member, mon, from, focus, glow, editable, pick, nat
           >
             <span className="flex-none font-heading text-base text-muted-foreground">{t.abilityShort}</span>
             <span className="min-w-0 flex-1 truncate text-sm font-extrabold">{ability?.name ?? "—"}</span>
-            {costs && (
+            {setaCost !== null && (
               <span title={t.costs(setasLabel(setaCost))} className="grid size-5 flex-none place-items-center">
                 <MiniSeta className="size-4" />
                 <span className="sr-only">{t.costs(setasLabel(setaCost))}</span>

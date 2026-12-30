@@ -150,9 +150,25 @@ function changing(slots: Slots, stocks: Stocks, source: string, except?: number)
   });
 }
 
+export function hadAbility(own: OwnMember, stocks: Stocks, ability: string): boolean {
+  return stocks.get(own.source)?.had.get(own.index)?.ability === ability;
+}
+
+export function hadNature(own: OwnMember, stocks: Stocks, nature: string): boolean {
+  return stocks.get(own.source)?.had.get(own.index)?.nature === nature;
+}
+
+export function paysAbility(own: OwnMember | null, stocks: Stocks): boolean {
+  return own !== null && own.ability !== null && !hadAbility(own, stocks, own.ability);
+}
+
+export function paysNature(own: OwnMember | null, stocks: Stocks): boolean {
+  return own !== null && own.nature !== null && !hadNature(own, stocks, own.nature);
+}
+
 export function setasNeeded(slots: Slots, stocks: Stocks, source: string, except?: number): number {
   const cost = stocks.get(source)?.costs.abilitySetas ?? 0;
-  return changing(slots, stocks, source, except).filter((own) => own.ability !== null).length * cost;
+  return changing(slots, stocks, source, except).filter((own) => paysAbility(own, stocks)).length * cost;
 }
 
 export function setasLeft(slots: Slots, stocks: Stocks, source: string, except?: number): number {
@@ -170,10 +186,10 @@ export function formatMoney(amount: number): string {
 
 export function natureFrom(slots: Slots, stocks: Stocks, slot: number): "mint" | "money" | null {
   const own = ownOf(slots[slot] ?? null);
-  if (!own || own.nature === null) return null;
+  if (!own || own.nature === null || !paysNature(own, stocks)) return null;
   const earlier = slots.slice(0, slot).filter((member) => {
     const other = ownOf(member);
-    return other?.source === own.source && other.nature === own.nature && ownMon(other, stocks);
+    return other?.source === own.source && other.nature === own.nature && paysNature(other, stocks) && ownMon(other, stocks);
   }).length;
   return earlier < (stocks.get(own.source)?.mints.get(own.nature) ?? 0) ? "mint" : "money";
 }
@@ -188,7 +204,7 @@ export function natureSpend(slots: Slots, stocks: Stocks, source: string, except
   const stock = stocks.get(source);
   if (!stock) return { mints: 0, money: 0, missing: 0 };
   const wanted = new Map<string, number>();
-  for (const own of changing(slots, stocks, source, except)) if (own.nature !== null) wanted.set(own.nature, (wanted.get(own.nature) ?? 0) + 1);
+  for (const own of changing(slots, stocks, source, except)) if (own.nature !== null && paysNature(own, stocks)) wanted.set(own.nature, (wanted.get(own.nature) ?? 0) + 1);
   let mints = 0;
   let bought = 0;
   for (const [nature, count] of wanted) {
@@ -207,11 +223,11 @@ export function moneyLeft(slots: Slots, stocks: Stocks, source: string, except?:
 
 export function mintsLeft(slots: Slots, stocks: Stocks, source: string, nature: string, except?: number): number {
   const held = stocks.get(source)?.mints.get(nature) ?? 0;
-  const used = changing(slots, stocks, source, except).filter((own) => own.nature === nature).length;
+  const used = changing(slots, stocks, source, except).filter((own) => own.nature === nature && paysNature(own, stocks)).length;
   return Math.max(0, held - used);
 }
 
-export type NaturePrice = { by: "mint" } | { by: "money"; price: number; affordable: boolean } | { by: "none"; affordable: false };
+export type NaturePrice = { by: "had"; affordable: true } | { by: "mint" } | { by: "money"; price: number; affordable: boolean } | { by: "none"; affordable: false };
 
 export function overspentOn(slots: Slots, stocks: Stocks, source: string): boolean {
   const stock = stocks.get(source);
@@ -221,6 +237,8 @@ export function overspentOn(slots: Slots, stocks: Stocks, source: string): boole
 }
 
 export function naturePrice(slots: Slots, stocks: Stocks, source: string, slot: number, nature: string): NaturePrice {
+  const own = ownOf(slots[slot] ?? null);
+  if (own?.source === source && hadNature(own, stocks, nature)) return { by: "had", affordable: true };
   if (mintsLeft(slots, stocks, source, nature, slot) > 0) return { by: "mint" };
   const price = stocks.get(source)?.costs.mintPrice ?? null;
   if (price === null) return { by: "none", affordable: false };

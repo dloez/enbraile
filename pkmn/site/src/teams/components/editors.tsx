@@ -9,7 +9,7 @@ import { currentAbility, displayName, STAT_LABELS, type Ability, type Mon } from
 import { describeAbility, describeItem } from "../../../shared/describe";
 import { FIGHT_POCKETS, fightItems } from "../../../shared/items";
 import { ANY_ABILITIES, ANY_ITEMS, memberMon, NATURES, speciesAbilities } from "@/teams/dex";
-import { formatMoney, heldCount, mintsLeft, moneyLeft, naturePrice, ownMon, ownOf, setasLeft, type Member, type Slots, type Stocks } from "@/teams/team";
+import { formatMoney, hadAbility, heldCount, mintsLeft, moneyLeft, naturePrice, ownMon, ownOf, setasLeft, type Member, type Slots, type Stocks } from "@/teams/team";
 import type { Sheet } from "@/teams/schema";
 import { messages } from "../../../shared/i18n";
 
@@ -42,6 +42,7 @@ const t = messages({
     otherAbilities: "Other abilities",
     hidden: "Hidden",
     inGame: "In game",
+    had: "Changed since: free",
     free: "Free",
     neutral: "Neutral",
     moneyForMints: "Money left for mints",
@@ -82,6 +83,7 @@ const t = messages({
     otherAbilities: "Otras habilidades",
     hidden: "Oculta",
     inGame: "En el juego",
+    had: "Ya cambiada: gratis",
     free: "Gratis",
     neutral: "Neutra",
     moneyForMints: "Dinero que queda para mentas",
@@ -352,16 +354,19 @@ export function AbilityEditor({ slots, stocks, slot, back, onBack, onPick }: {
         {mon.abilities.length === 0 && <p className="my-6 text-center font-heading text-2xl text-muted-foreground">{t.noAbilities}</p>}
         {mon.abilities.map((a) => {
           const on = a.id === using;
+          const had = hadAbility(own, stocks, a.id);
           return (
             <AbilityCard
               key={a.id}
               ability={a}
               on={on}
-              off={!a.current && !on && (!open || left < cost)}
+              off={!a.current && !on && (!open || (!had && left < cost))}
               onPick={() => onPick(a.id)}
               tag={
                 a.current ? (
                   <span className="rounded-sm bg-cyan px-1.75 font-heading text-[1.0625rem] text-ink">{t.inGame}</span>
+                ) : had ? (
+                  <span className="rounded-sm bg-cyan px-1.75 font-heading text-[1.0625rem] text-ink">{t.had}</span>
                 ) : (
                   <span className="rounded-sm bg-warning px-1.5 font-heading text-[1.0625rem] text-ink">{cost === 0 ? t.free : setasLabel(cost)}</span>
                 )
@@ -429,6 +434,8 @@ export function NatureEditor({ slots, stocks, slot, back, onBack, onPick }: {
               {own &&
                 (n.id === inGame ? (
                   <span className="flex-none rounded-sm bg-cyan px-1.75 font-heading text-[1.0625rem] text-ink">{t.inGame}</span>
+                ) : price?.by === "had" ? (
+                  <span className="flex-none rounded-sm bg-cyan px-1.75 font-heading text-[1.0625rem] text-ink">{t.had}</span>
                 ) : price?.by === "mint" ? (
                   <span className="flex-none rounded-sm bg-warning px-1.5 font-heading text-[1.0625rem] text-ink">{t.mintInBag(mints)}</span>
                 ) : price?.by === "none" ? (

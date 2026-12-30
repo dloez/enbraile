@@ -35,7 +35,7 @@ import { preloadGraph, SheetAnalysis } from "@/teams/components/sheet-analysis";
 import { currentAbility } from "../../shared/mon";
 import { liveSlots, memberMon } from "@/teams/dex";
 import { asSet, holding, type Held } from "@/teams/summary";
-import { EMPTY_SHEET, formatMoney, freeCount, giveItem, isFree, lastFilled, moneyLeft, natureFrom, overspentOn, ownMon, ownOf, putFree, putMember, removeMember, resized, setAbility, setNickname, setasLeft, setFree, setMove, setNature, spreadShown, takeItem, usedBy, PICK_SIZE, TEAM_SIZE, TEAM_SIZES, type Slots, type Stocks } from "@/teams/team";
+import { EMPTY_SHEET, formatMoney, freeCount, giveItem, isFree, lastFilled, moneyLeft, natureFrom, overspentOn, ownMon, ownOf, paysAbility, paysNature, putFree, putMember, removeMember, resized, setAbility, setNickname, setasLeft, setFree, setMove, setNature, spreadShown, takeItem, usedBy, PICK_SIZE, TEAM_SIZE, TEAM_SIZES, type Slots, type Stocks } from "@/teams/team";
 import { analysedSlots, filledAt, loadPick, pickedOf, savePick, togglePicked, type Pick, type Scope } from "@/teams/pick";
 import { ANY_POKEMON, showdownTeam } from "@/teams/showdown";
 import { hasToggle, teamDone, teamKind, teamMade, teamPage, teamName, NICKNAME_MAX, type TeamLeague, type TeamPage, type TeamSource, type TeamSourceRow } from "../../shared/team";
@@ -500,7 +500,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
                 onAbility={() => show({ t: "ability", slot, back: backOf(slot) })}
                 onNature={() => show({ t: "nature", slot, back: backOf(slot) })}
                 natureFrom={natureFrom(slots, stocks, slot)}
-                setaCost={own?.costs.abilitySetas ?? 0}
+                setaCost={paysAbility(ownOf(member), stocks) ? (own?.costs.abilitySetas ?? 0) : null}
                 moveRule={pool.moves}
                 freePool={freePool}
                 onMove={(at) => show({ t: "move", slot, at, back: backOf(slot) })}
@@ -752,7 +752,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
                 page.strongLimit,
               )}
               size={size}
-              spends={page.gameSpends && slots.some((member) => ownOf(member)?.ability != null || ownOf(member)?.nature != null)}
+              spends={page.gameSpends && slots.some((member) => paysAbility(ownOf(member), stocks) || paysNature(ownOf(member), stocks))}
               settled={() => writes.current}
               onDone={onReload}
             />

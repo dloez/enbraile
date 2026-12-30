@@ -50,7 +50,7 @@ import { tournamentMilestone } from "./milestones.js";
 import { speciesList } from "./snapshot-parts.js";
 import { type CapAt, capsOf, heldOf, strongLimitOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
-import { beforeHidden, chargeLater, chargeTeam, shortfallOf } from "./team-changes.js";
+import { beforeHidden, chargeLater, chargeTeam, hadAtLock, hadLive, shortfallOf } from "./team-changes.js";
 import { startTournamentGames, startWhenReady } from "./showdown-ready.js";
 import { says } from "./i18n.js";
 
@@ -983,6 +983,12 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
   for (const seriesId of new Set([...sources.map((s) => s.seriesId), ...(homeId ? [homeId] : [])])) limits.set(seriesId, strongLimitOf(await heldOf(seriesId)));
   const members = new Map(sources.map(({ id: source }) => [source, new Set(row.slots.flatMap((member) => (member && !isFree(member) && member.source === source ? [member.index] : [])))]));
   const spent = await spentSnapshots(sources, row.lockedAt, row.id, { ownerId: row.ownerId, members }, reader);
+  const teamShown = await teamsSeenBy(reader);
+  const had = new Map(
+    sources
+      .filter((s) => s.ingestion === "automatic")
+      .map((s) => [s.id, row.lockedAt ? hadAtLock(db, row.id, s) : hadLive(db, s, spent.get(s.id) ?? s.data, null, teamShown)] as const),
+  );
   const rolled = await rolledAbilities(sources.map((s) => s.id));
   for (const s of sources) s.data = withForms(spent.get(s.id) ?? s.data, rolled.get(s.id));
   const league = (await leaguesOf([row.id], reader)).get(row.id) ?? null;
@@ -1016,6 +1022,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
         gameId: s.gameId,
         snapshot: shown ? s.data : withoutSpreads(s.data),
         missing: s.missing,
+        had: had.get(s.id) ?? [],
         costs: {
           abilitySetas: s.abilitySetas ?? DEFAULT_COSTS.abilitySetas,
           mintPrice: s.ingestion === "automatic" ? null : (s.mintPrice ?? DEFAULT_COSTS.mintPrice),

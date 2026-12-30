@@ -295,7 +295,7 @@ export type SyncAction = z.infer<typeof syncAction>;
 
 export type TeamChange = z.infer<typeof teamChange>;
 
-export type ChargedChange = TeamChange & { was: string | null };
+export type ChargedChange = TeamChange & { was: string | null; had?: true };
 
 export type GameActionInput = z.infer<typeof gameActionInput>;
 

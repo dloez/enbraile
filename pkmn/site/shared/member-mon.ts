@@ -4,7 +4,7 @@ import type { TeamCosts } from "./games.js";
 import type { StrongLimit } from "./league.js";
 import { STATS, type Mon, type StatLine } from "./mon.js";
 import type { Sheet } from "./snapshot.js";
-import { isFree, spreadShown, type OwnMember, type ShownFreeMember, type ShownMember, type ShownSlots, type TeamSource } from "./team.js";
+import { isFree, spreadShown, type HadChange, type OwnMember, type ShownFreeMember, type ShownMember, type ShownSlots, type TeamSource } from "./team.js";
 
 const gen = Dex.forGen(9);
 
@@ -14,6 +14,7 @@ export interface Stock {
   money: number | null;
   mints: ReadonlyMap<string, number>;
   costs: TeamCosts;
+  had: ReadonlyMap<number, HadChange>;
   pockets: readonly number[];
 }
 
@@ -37,6 +38,7 @@ export function stockOf(source: TeamSource): Stock {
     money: source.snapshot.trainer.money,
     mints: mintsOf(source),
     costs: source.costs,
+    had: new Map(source.had.map((one) => [one.index, one])),
     pockets: source.fightPockets,
   };
 }

@@ -174,6 +174,7 @@ It is the end of Pokémon Z: its 8 final battles, through to the credits. The du
   - **An ability can be changed only if the game already allowed it in the team's PC:** from when the player has entered the Academia Novarte, in Ciudad Novarte, whose expert changes them, or once Dendro, who changes them too, is in Pueblo Acrílico and the player has been there.
   - **A nature can be changed only with a mint of it** in the team's PC and still in the Bag; none is bought.
   - **The site locks no team whose Mini Setas or mints are no longer in the Bag,** nor one already promised to another locked team.
+  - **A change already made in the game since the team's PC costs nothing more:** a Pokémon whose ability or nature the player changed after the gym can play with either, the one it had at the gym or the new one, whose Mini Seta or mint is already spent.
   - **Moves are left out:** the ones picked on the site change nothing in the game.
 - **The random abilities leave out the ones that work only on their own species (package):** Forecast, Flower Gift, Zen Mode, Stance Change, Shields Down, Schooling, Disguise, Battle Bond, Multitype and RKS System, and Power Construct, which Pokémon Z lacks. Every other official Gen 1–7 ability can be drawn, Plus, Minus, Harvest, Honey Gather and Contrary included, but Wonder Guard: Shedinja always has Wonder Guard as its one ability, the one a Nincada's evolution adds too, whatever ability its Nincada had, and no other Pokémon gets it.
 - **Moves are changed as in series 1.**
