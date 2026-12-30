@@ -151,6 +151,7 @@
     --color-spot-berries: var(--spot-berries);
     --color-spot-trainer: var(--spot-trainer);
     --color-spot-trade: var(--spot-trade);
+    --color-spot-story: var(--spot-story);
     --color-spot-mission: var(--spot-mission);
     --color-spot-gift: var(--spot-gift);
     --color-spot-recipe: var(--spot-recipe);
@@ -241,6 +242,7 @@
     --spot-berries: var(--player-8);
     --spot-trainer: var(--player-7);
     --spot-trade: var(--yellow);
+    --spot-story: var(--foreground);
     --spot-mission: var(--green);
     --spot-gift: var(--player-9);
     --spot-recipe: var(--player-12);

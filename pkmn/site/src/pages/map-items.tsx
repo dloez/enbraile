@@ -1,7 +1,7 @@
 import { Dex } from "@pkmn/dex";
 import { z } from "zod";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, CircleDot, KeyRound, Lock, SlidersHorizontal, Crown, DoorClosed, Eye, Gift, type LucideIcon, PawPrint, Puzzle, ScrollText, ShoppingBag, Skull, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
+import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, CircleDot, KeyRound, Lock, SlidersHorizontal, Crown, DoorClosed, Eye, Flag, Gift, type LucideIcon, PawPrint, Puzzle, ScrollText, ShoppingBag, Skull, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fieldClass, Segmented } from "@/components/controls";
 import { toolPage } from "@/components/page";
@@ -101,6 +101,7 @@ const t = messages({
       stone: "Mega Stone",
       hidden: "Hidden item",
       berries: "Berry bush",
+      story: "Story",
       trainer: "Trainer",
       prodigy: "Don Prodigio trade",
       trade: "Trade",
@@ -188,6 +189,7 @@ const t = messages({
       stone: "Megapiedra",
       hidden: "Objeto oculto",
       berries: "Arbusto de bayas",
+      story: "Historia",
       trainer: "Entrenador",
       prodigy: "Intercambio Prodigioso",
       trade: "Intercambio",
@@ -267,6 +269,7 @@ const KIND_DOT: Record<MapSpotKind, string> = {
   stone: "bg-spot-stone",
   hidden: "border-2 border-dashed border-spot-hidden bg-spot-hidden/25",
   berries: "bg-spot-berries",
+  story: "bg-spot-story",
   trainer: "bg-spot-trainer",
   prodigy: "bg-spot-trade",
   trade: "bg-spot-trade",
@@ -287,6 +290,7 @@ const KIND_DOT: Record<MapSpotKind, string> = {
 
 const KIND_ICON: Partial<Record<MapSpotKind, LucideIcon>> = {
   berries: Cherry,
+  story: Flag,
   trainer: Swords,
   prodigy: Sparkles,
   trade: ArrowLeftRight,

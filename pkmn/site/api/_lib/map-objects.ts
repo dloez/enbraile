@@ -2,6 +2,7 @@ import type { DoneRule, ItemSpot, MapService, MapSpotKind, SpotAsks, SpotBattle 
 import { Z_CLOSED, Z_HIDDEN, Z_SHUT, Z_SHUT_MAPS, type ZPlace } from "../../shared/z-closed.js";
 import { Z_LEGENDARIES } from "../../shared/z-legendaries.js";
 import { Z_QUESTS, type ZQuest } from "../../shared/z-quests.js";
+import { Z_STORY, type ZScene } from "../../shared/z-story.js";
 import { isInt, RubyObject } from "./export/marshal.js";
 
 export type Command = { code: number; indent: number; params: unknown[] };
@@ -71,6 +72,7 @@ const SERVICES: readonly [MapService, RegExp][] = [
 ];
 const SET_SELF = /\bpbSetSelfSwitch\(\s*(@event_id|\d+)\s*,\s*"([A-Z])"\s*,\s*true\s*\)/g;
 const SET_SWITCH = /\$game_switches\[(\d+)\]\s*=\s*true\b/g;
+const UNKNOWN = "???";
 const SPEAKER = /^(?:\\c\[\d+\])?<b>([^<:]{1,30}):<\/b>/;
 
 function objectOf(value: unknown): RubyObject | null {
@@ -374,7 +376,15 @@ function questSpot(pages: Page[], quest: ZQuest): ObjectSpot | null {
   return { kind: "mission", ...(label ? { label } : {}), ...(asks ? { asks } : {}), ...state };
 }
 
+function storySpot(pages: Page[], scene: ZScene): ObjectSpot | null {
+  if (!pages.length) return null;
+  const label = pages.map(speakerOf).find((name) => name !== undefined && name !== UNKNOWN);
+  return { kind: "story", ...(label ? { label } : {}), done: scene.done, source: "switch" in scene.done ? "switch" : "variable", openedBy: [scene.after ?? { switches: [], variable: null }], gone: [] };
+}
+
 export function objectOfEvent(pages: Page[], map: number, event: number): ObjectSpot | null {
+  const scene = Z_STORY.find((one) => one.map === map && one.event === event);
+  if (scene) return storySpot(pages, scene);
   const quest = Z_QUESTS.find((one) => one.map === map && one.event === event);
   if (quest) return questSpot(pages, quest);
   const held = found(pages);
