@@ -570,6 +570,7 @@ function Standing({ figure, size, box }: { figure: Figure; size: string; box?: C
 function StoneIcon({ item }: { item: string }) {
   const icons = useGameIcons();
   const at = icons?.at[item];
+  if (icons === undefined) return null;
   if (icons && at) return <GameSprite icons={icons} at={at} scale={3.5} />;
   const known = itemOf(item);
   if (!known.exists) return null;
@@ -588,6 +589,7 @@ function StoneIcon({ item }: { item: string }) {
 function GiftItemArt({ item }: { item: string }) {
   const icons = useGameIcons();
   const at = icons?.at[item];
+  if (icons === undefined) return null;
   if (icons && at) return <GameSprite icons={icons} at={at} scale={4} />;
   const known = itemOf(item);
   if (known.exists) {

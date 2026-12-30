@@ -4,7 +4,7 @@ import { itemIcons, type ItemIcons } from "../../shared/items";
 
 export type GameIcons = ItemIcons & { url: string };
 
-const GameIconsContext = createContext<GameIcons | null>(null);
+const GameIconsContext = createContext<GameIcons | null | undefined>(null);
 
 const loaded = new Map<string, Promise<GameIcons | null>>();
 
@@ -24,11 +24,11 @@ function load(game: string): Promise<GameIcons | null> {
 }
 
 export function GameIconsProvider({ game, children }: { game: string | null; children: ReactNode }) {
-  const [icons, setIcons] = useState<GameIcons | null>(null);
+  const [icons, setIcons] = useState<GameIcons | null | undefined>(game ? undefined : null);
 
   useEffect(() => {
     let live = true;
-    setIcons(null);
+    setIcons(game ? undefined : null);
     if (game) void load(game).then((next) => live && setIcons(next));
     return () => {
       live = false;
@@ -38,6 +38,6 @@ export function GameIconsProvider({ game, children }: { game: string | null; chi
   return <GameIconsContext.Provider value={icons}>{children}</GameIconsContext.Provider>;
 }
 
-export function useGameIcons(): GameIcons | null {
+export function useGameIcons(): GameIcons | null | undefined {
   return useContext(GameIconsContext);
 }
