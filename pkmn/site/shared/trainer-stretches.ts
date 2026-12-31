@@ -583,7 +583,7 @@ export const AREAS_BY_STRETCH: Readonly<Record<number, readonly string[]>> = {
   3: ["Chateau Rosillon", "Vieja Biblioteca", "Ruta 6", "Pantano Profano", "Cueva Lóbrega", "Cueva Refulgente", "Madriguera Profunda", "Pueblo Profano", "Taller Quemado", "Academia Novarte", "Colina de Tormenta"],
   4: ["Ruta 8 Este", "Ruta 8 Oeste", "Chateau Lanto", "Pueblo Bodegón", "Cámara Druídica"],
   5: ["Restaurante Le Chonk", "Ruta 10", "Ruta 9", "Fort Leviatán", "Ruta 11", "Isla Certijo", "Gruta Tierraunida", "La Tarasque", "Catacumbas Septentrionales"],
-  6: ["Ruta 12", "Hospicio Caduco", "Viejo Vánitas", "Casa de Entrenamiento"],
+  6: ["Ruta 12", "Hospicio Caduco", "Viejo Vánitas"],
   7: ["Ruta 13", "Ciudad Luminalia - Oeste", "Ciudad Luminalia - Sur", "Palacio Luminalia", "Criptas de Luminalia", "Cámaras de Reflexión", "Prisión del Olvido", "Pirineos de Kalos", "Hostal Batik", "Torre Oscura"],
   8: ["Ruta 14", "Fábrica de Pokéball", "Isla Montesanto"],
   9: ["Ruta 15", "Ruta 16", "Gruta Helada", "Ruta 17", "Ruta 18", "Ciudad Fluxus", "Antigua Forja Inundada"],
@@ -602,6 +602,13 @@ export const OUTSIDE_LOCKE: readonly (readonly [type: string, name: string, ...p
   ["CARABINERO", "Teo"],
   ["FERROFAZ", "Ferrofaz"],
   ["CINTIA", "Cintia"],
+];
+
+export const EV_TRAINERS: readonly (readonly [type: string, name: string, ...parties: number[]])[] = [
+  ["CAZADOR", "Evaristo", 1, 2, 3],
+  ["SANADORA", "Lucrecia", 1, 2, 3],
+  ["MARIO", "Mariano", 1, 2, 3],
+  ["LUIGI", "Luciano", 1, 2, 3],
 ];
 
 export const GYM_TRAINERS: readonly (readonly [type: string, name: string, ...parties: number[]])[] = [
@@ -692,10 +699,16 @@ function trainerKeys(trainers: readonly (readonly [type: string, name: string, .
 
 const OUTSIDE_LOCKE_KEYS = trainerKeys(OUTSIDE_LOCKE);
 
+const EV_TRAINER_KEYS = trainerKeys(EV_TRAINERS);
+
 const GYM_TRAINER_KEYS = trainerKeys(GYM_TRAINERS);
 
 export function outsideLocke(type: string, name: string, party: number): boolean {
   return OUTSIDE_LOCKE_KEYS.has(trainerKey(type, name, party));
+}
+
+export function evTrainer(type: string, name: string, party: number): boolean {
+  return EV_TRAINER_KEYS.has(trainerKey(type, name, party));
 }
 
 export function gymTrainer(type: string, name: string, party: number): boolean {
@@ -713,7 +726,7 @@ export const PLACES_BY_STRETCH: Readonly<Record<number, readonly string[]>> = {
   3: ["Ruta 7", "Ciudad Novarte"],
   4: ["Santuario Prosperidad"],
   5: ["Pueblo Petroglifo", "Ciudad Relieve"],
-  6: ["Pueblo Vánitas"],
+  6: ["Pueblo Vánitas", "Casa de Entrenamiento"],
   7: ["Ciudad Luminalia", "Ciudad Batik"],
   8: ["Ciudad Romantis"],
   9: ["Pueblo Fresco"],

@@ -117,10 +117,10 @@ The first gym after each trainer's area on the story's route, which series 2 use
 | 3 | Chateau Rosillon, Vieja Biblioteca, Ruta 6, Pantano Profano, Cueva Lóbrega, Cueva Refulgente, Madriguera Profunda, Pueblo Profano, Taller Quemado, Academia Novarte, Colina de Tormenta | 35 |
 | 4 | Ruta 8 Este, Ruta 8 Oeste, Chateau Lanto, Pueblo Bodegón, Cámara Druídica | 26 |
 | 5 | Restaurante Le Chonk, Ruta 10, Ruta 9, Fort Leviatán, Ruta 11, Isla Certijo, Gruta Tierraunida, La Tarasque, Catacumbas Septentrionales | 29 |
-| 6 | Ruta 12, Hospicio Caduco, Viejo Vánitas, Casa de Entrenamiento | 39 |
+| 6 | Ruta 12, Hospicio Caduco, Viejo Vánitas | 33 |
 | 7 | Ruta 13, Ciudad Luminalia - Oeste, Ciudad Luminalia - Sur, Palacio Luminalia, Criptas de Luminalia, Cámaras de Reflexión, Prisión del Olvido, Pirineos de Kalos, Hostal Batik, Torre Oscura | 57 |
 | 8 | Ruta 14, Fábrica de Pokéball, Isla Montesanto | 23 |
-| 9 | Ruta 15, Ruta 16, Gruta Helada, Ruta 17, Ruta 18, Ciudad Fluxus, Antigua Forja Inundada | 40 |
+| 9 | Ruta 15, Ruta 16, Gruta Helada, Ruta 17, Ruta 18, Ciudad Fluxus, Antigua Forja Inundada | 34 |
 | 10 | Ruta 19, Cueva Desenlace, Pueblo Mosaico, Ruta 20 | 24 |
 | 11 and 12 | Estación de Servicio, Batalla de Kalos Este, Ruta 22, Bosque Errante, Pesadilla del Circo, Maraña Oscura, Carpa, Torre Prisma, Guarida Team Flare, Balneario Oculto | 49: 14, and 35 scripted fights, Batalla de Kalos Este's ten listed by their 190 names |
 | El Arma Definitiva | Ruta 23, Ruta 24, Ruta 25, Torre Maestra, Ciudad Yantra, El Arma Definitiva, Ruta 26 | 40 |
@@ -134,7 +134,7 @@ The items page's stage ([Site Series](../../../site/explanation/series.md#the-st
 | 3 | Ruta 7 (from Pueblo Profano and Cueva Refulgente), Ciudad Novarte (gym 3) |
 | 4 | Santuario Prosperidad (from Pueblo Bodegón) |
 | 5 | Pueblo Petroglifo (from Rutas 9 to 11), Ciudad Relieve (gym 5) |
-| 6 | Pueblo Vánitas (gym 6) |
+| 6 | Pueblo Vánitas (gym 6), Casa de Entrenamiento, whose two EV trainers the package closes |
 | 7 | Ciudad Luminalia, Ciudad Batik (gym 7's Torre Oscura) |
 | 8 | Ciudad Romantis (gym 8) |
 | 9 | Pueblo Fresco (from Rutas 15 to 17) |
@@ -159,7 +159,7 @@ How each boundary was placed:
 - **By the route alone,** with no gate found: what lies past Pueblo Bodegón (gym 4), Pueblo Vánitas (gym 6) and Pantano Profano's way to Ciudad Romantis (gym 7).
 - **Badges 11 and 12** come from two arcs playable in either order (Villa Pokémon, map 356 event 30, and Costa Sanguina, map 444 event 7), so their trainers are kept together.
 - **Pokémon Z's own scripted fights** (`createTrainer` with `customTrainerBattle`, `240_Generaentrenador.rb`), read on 2026-12-18: 35 events on 14 maps, all past gym 10 and so in the stretch of gyms 11 and 12: Batalla de Kalos Este (map 314, ten soldiers, `CARABINEROEN` and `CARABINERAEN`, each fighting one of twenty names by V214, which the map's first entry draws once for all ten; each win adds 1 to 3 to V215, and at V215 >= 8 event 15 (autorun) turns on S607 and carries the player to map 316 for good, so three to seven of them are fought, seven at most when the ones worth 1 come first; Campamento de Crisanto's entry (338/29) turns them back on and V215 to 0 while V216 < 2, which only a blackout in the battle leads back to), Ruta 22 (358, 359: five), Bosque Errante (365, 368, 370, 371: four, on the way from Ciudad Fractal to Villa Pokémon), Pesadilla del Circo (374, 380: four, gym 11's own), Torre Prisma (385, 386: three), Maraña Oscura (387, 388: seven, gym 12's own) and Guarida Team Flare (441: two). Each counts by its type and name with party 0 ([Package Design → The Sync](../explanation/package-design.md#the-sync)).
-- **Side quests** go by when they open, the later gym when in doubt: Isla Montesanto and its Loto from the Fábrica de Pokéball (S531), Mariano and Luciano in Pueblo Acrílico from its hidden room (S495).
+- **Side quests** go by when they open, the later gym when in doubt: Isla Montesanto and its Loto from the Fábrica de Pokéball (S531), Mariano and Luciano in Pueblo Acrílico from its hidden room (S495), whom the package closes.
 - **Check:** no trainer's strongest Pokémon is above the highest level of the leader it is tied to.
 - **Keys shared with `trainers.txt`:** six of the scripted fights, MOSQUETERO Antonio (map 385 event 47), CARABINERO Fernand (385/50), CARABINERA Narumi (386/32), PAYASO Gaby (358/11), ARLEQUINA Harley (358/13) and ARLEQUINA Kaley (374/2), have an entry under the same type and name in `PBS/trainers.txt`, holding that fight's own team. Nothing else fights under those keys: no `pbTrainerBattle`, `pbDoubleTrainerBattle` or `pbLoadTrainer` with a literal trainer in the maps, the common events or the scripts names any of them, and the calls that take a trainer from variables are the battle functions' own bodies, `pbRegisterPartner` (whose callers name only Crisanto's, Melia's and Olivier's partner trainers) and the debug menu. The one other fight under any of the six is the Battle Tower's (map 415 event 15, `battle_tower_start`), whose own list of trainers (`BT_TRAINERS`, `252_TorreBatalla.rb`) holds MOSQUETERO Antonio (`:842`), the one of the six it shares (MOSQUETERO Jorge and Manu, in it too, are trainers of the site's list rather than scripted fights); series 2 shuts the tower for the whole game ([Package Design → The Battle Tower and the Rematches](../explanation/package-design.md#the-battle-tower-and-the-rematches)), so in series 2 each key is paid for its scripted fight alone. Common event 60, a separate list of fights built the same way (363 `customTrainerBattle` under 323 types and names), is never called by a map or a common event, and shares no type and name with the site's list of trainers by gym. Read on 2026-12-18.
 

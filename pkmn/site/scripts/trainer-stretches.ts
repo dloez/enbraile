@@ -1,12 +1,12 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { outsideLocke, TRAINERS_BY_STRETCH } from "../shared/trainer-stretches.js";
+import { evTrainer, outsideLocke, TRAINERS_BY_STRETCH } from "../shared/trainer-stretches.js";
 
 const target = fileURLToPath(new URL("../../games/z/src/z/package/data/trainer_stretches.json", import.meta.url));
 
 const rows = Object.entries(TRAINERS_BY_STRETCH).flatMap(([stretch, trainers]) =>
   trainers.flatMap(([type, name, ...parties]) => {
-    const paid = (parties.length > 0 ? parties : [0]).filter((party) => !outsideLocke(type, name, party));
+    const paid = (parties.length > 0 ? parties : [0]).filter((party) => !outsideLocke(type, name, party) && !evTrainer(type, name, party));
     return paid.length > 0 ? [[Number(stretch), type, name, paid]] : [];
   }),
 );

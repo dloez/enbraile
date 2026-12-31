@@ -49,6 +49,12 @@ OFFICIAL_LOOKS: dict[int, str] = {
     658: "GRENINJA",
     713: "AVALUGG",
 }
+OFFICIAL_FORM_LOOKS: dict[tuple[int, int], str] = {
+    (51, 1): "DUGTRIO",
+    (492, 1): "SHAYMIN",
+    (645, 1): "LANDORUS",
+}
+FEMALE_FORM_CHARACTERS = frozenset({"DUGTRIO"})
 OFFICIAL_FEMALES = frozenset({"PIKACHU", "RAICHU", "BIDOOF", "BIBAREL", "KRICKETOT", "KRICKETUNE"})
 OFFICIAL_FEMALE_ICONS = frozenset({"PIKACHU", "RAICHU"})
 MINIOR = 774
@@ -199,10 +205,31 @@ def official_look_sources(species: int, name: str) -> dict[str, str]:
     return sources
 
 
+def official_form_sources(name: str, form: int) -> dict[str, str]:
+    sources: dict[str, str] = {}
+    source = f"{name}_{form}"
+    for shiny in (False, True):
+        tone = "s" if shiny else ""
+        for side, folder in (("", "Front"), ("b", "Back")):
+            sources[battler(f"{name}{tone}{side}_{form}")] = anil_sprite(
+                f"{ANIL_POKEMON}/{folder}", source, shiny=shiny
+            )
+        sources[f"{ICONS}/icon{name}{tone}_{form}.png"] = anil_sprite(
+            f"{ANIL_POKEMON}/Icons", source, shiny=shiny
+        )
+        for gender in ("", "f") if name in FEMALE_FORM_CHARACTERS else ("",):
+            sources[f"{CHARACTERS}/{name}{gender}{tone}_{form}.png"] = anil_sprite(
+                ANIL_FOLLOWERS, source, shiny=shiny
+            )
+    return sources
+
+
 def official_looks_sources() -> dict[str, str]:
     sources: dict[str, str] = {}
     for species, name in OFFICIAL_LOOKS.items():
         sources.update(official_look_sources(species, name))
+    for (_, form), name in OFFICIAL_FORM_LOOKS.items():
+        sources.update(official_form_sources(name, form))
     return dict(sorted(sources.items()))
 
 

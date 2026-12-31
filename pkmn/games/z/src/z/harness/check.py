@@ -36,7 +36,9 @@ from z.package.sprites import (
     BATTLERS,
     CHARACTERS,
     CORE_FORMS,
+    FEMALE_FORM_CHARACTERS,
     MINIOR,
+    OFFICIAL_FORM_LOOKS,
     OFFICIAL_LOOKS,
     back_name,
     front_name,
@@ -1699,6 +1701,9 @@ CLOSED_PRIZES = (
 CLOSED_GUILLOTINE = "La guillotina está estropeada: Rotom no puede meterse dentro."
 CLOSED_SALON = "El Salón Furfrou está cerrado: ya no aplicamos estilos a ningún Furfrou."
 CLOSED_MONOTYPE = "El Reto Monotype no está disponible en esta serie."
+CLOSED_EV_TRAINING = (
+    "El super-entrenamiento está cerrado: en esta serie no se entrenan los Puntos de Esfuerzo."
+)
 CLOSED_EVENTS = (
     (24, 33, CLOSED_DAY_CARE),
     (24, 34, CLOSED_DAY_CARE),
@@ -1710,6 +1715,10 @@ CLOSED_EVENTS = (
     (3, 33, CLOSED_MONOTYPE),
     (504, 33, CLOSED_MONOTYPE),
     (503, 4, CLOSED_MONOTYPE),
+    (155, 4, CLOSED_EV_TRAINING),
+    (155, 5, CLOSED_EV_TRAINING),
+    (25, 38, CLOSED_EV_TRAINING),
+    (25, 41, CLOSED_EV_TRAINING),
 )
 CLOSED_STATUES = ([2, 23], [257, 23], [56, 20], [56, 26], [157, 9])
 OPEN_STATUES = ([110, 29], [110, 30])
@@ -27868,6 +27877,28 @@ OFFICIAL_LOOKS_SOURCE = f"""
   [species, battlers, icons, characters]
 end
 """
+OFFICIAL_FORM_LOOKS_SOURCE = f"""
+{[list(key) for key in sorted(OFFICIAL_FORM_LOOKS)]!r}.map do |species, form|
+  name = getConstantName(PBSpecies, species)
+  [false, true].map do |female|
+    [false, true].map do |shiny|
+      gender = female ? "f" : ""
+      tone = shiny ? "s" : ""
+      walking = [
+        "#{{name}}#{{gender}}#{{tone}}_#{{form}}", "#{{name}}#{{tone}}", name,
+        sprintf("%03d%s%s_%d", species, gender, tone, form),
+        sprintf("%03d%s_%d", species, tone, form)
+      ].find {{ |file| pbResolveBitmap("{CHARACTERS}/" + file) }}
+      [
+        pbCheckPokemonBitmapFiles([species, false, female, shiny, form, false]),
+        pbCheckPokemonBitmapFiles([species, true, female, shiny, form, false]),
+        pbCheckPokemonIconFiles([species, female, shiny, form, false]),
+        walking
+      ]
+    end
+  end
+end
+"""
 OFFICIAL_FORMS_SOURCE = """
 [[PBSpecies::GRENINJA, 1], [PBSpecies::PIKACHU, 1], [PBSpecies::DELPHOX, 2]].map do |species, form|
   pbCheckPokemonBitmapFiles([species, false, false, false, form, false])
@@ -27918,6 +27949,23 @@ def check_official_looks(session: Session, result: CheckResult) -> None:
             if f"{resolved}.png" != f"{CHARACTERS}/official_{species:03d}{suffix}.png":
                 wrong.append(f"overworld {resolved}")
         result.expect(not wrong, f"{name} draws the official look: {wrong or 'every file'}")
+    read = eval_json(session, OFFICIAL_FORM_LOOKS_SOURCE)
+    for (species, form), genders in zip(sorted(OFFICIAL_FORM_LOOKS), read, strict=True):
+        name = OFFICIAL_FORM_LOOKS[species, form]
+        wrong = []
+        for gender, tones in zip(("", "f"), genders, strict=True):
+            if gender and name not in FEMALE_FORM_CHARACTERS:
+                continue
+            for tone, (front, back, icon, walking) in zip(("", "s"), tones, strict=True):
+                wanted = [
+                    battler_path(f"{name}{tone}_{form}"),
+                    battler_path(f"{name}{tone}b_{form}"),
+                    f"Graphics/Icons/icon{name}{tone}_{form}.png",
+                    f"{name}{gender}{tone}_{form}",
+                ]
+                found = [sprite_file(front), sprite_file(back), sprite_file(icon), walking]
+                wrong.extend(got for got, want in zip(found, wanted, strict=True) if got != want)
+        result.expect(not wrong, f"{name} form {form} draws its look: {wrong or 'every file'}")
     forms = [sprite_file(resolved) for resolved in eval_json(session, OFFICIAL_FORMS_SOURCE)]
     result.expect(
         forms == [battler_path("658_1"), battler_path("025_1"), battler_path("655_2")],

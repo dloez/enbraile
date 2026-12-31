@@ -4,8 +4,10 @@ module ZClosed
   GUILLOTINE = "La guillotina está estropeada: Rotom no puede meterse dentro."
   SALON = "El Salón Furfrou está cerrado: ya no aplicamos estilos a ningún Furfrou."
   MONOTYPE = "El Reto Monotype no está disponible en esta serie."
+  EV_TRAINING = "El super-entrenamiento está cerrado: en esta serie no se entrenan los Puntos de Esfuerzo."
   EVENTS = { [24, 33] => DAY_CARE, [24, 34] => DAY_CARE, [48, 5] => DAY_CARE, [56, 17] => DAY_CARE, [360, 47] => PRIZES,
-             [331, 8] => GUILLOTINE, [181, 11] => SALON, [3, 33] => MONOTYPE, [504, 33] => MONOTYPE, [503, 4] => MONOTYPE }
+             [331, 8] => GUILLOTINE, [181, 11] => SALON, [3, 33] => MONOTYPE, [504, 33] => MONOTYPE, [503, 4] => MONOTYPE,
+             [155, 4] => EV_TRAINING, [155, 5] => EV_TRAINING, [25, 38] => EV_TRAINING, [25, 41] => EV_TRAINING }
   STATUES = [[2, 23], [257, 23], [56, 20], [56, 26], [157, 9]]
   HIDDEN = [[3, 45], [504, 45]]
   FORM_SALES = [53, 55]
@@ -35,7 +37,7 @@ module ZClosed
   def self.install
     install_hooks
     ZPackage.log("closed for the whole game: #{EVENTS.size} events, the Day Care's, the token prizes', Rotom's guillotine, " \
-                 "Furfrou's salon and the monotype challenge's, #{STATUES.size} Sawsbuck statues and #{HIDDEN.size} markers hidden")
+                 "Furfrou's salon, the monotype challenge's and the EV trainers', #{STATUES.size} Sawsbuck statues and #{HIDDEN.size} markers hidden")
   end
 
   def self.common?(ids, list)

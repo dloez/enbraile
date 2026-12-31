@@ -535,7 +535,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           </>
         }
       >
-        <Points items={[t.points.winner, t.points.total, t.points.outside, t.points.gymTrainers, t.points.expires, t.points.left, settings.deathThreshold > 0 && t.points.goesOn(settings.deathThreshold)]} />
+        <Points items={[t.points.winner, t.points.total, t.points.outside, t.points.gymTrainers, t.points.evTrainers, t.points.expires, t.points.left, settings.deathThreshold > 0 && t.points.goesOn(settings.deathThreshold)]} />
         <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
           <Score
             title={t.points.run}
