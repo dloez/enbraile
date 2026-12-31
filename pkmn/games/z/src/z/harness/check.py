@@ -2172,6 +2172,7 @@ GROUPS = {
         "battle-items",
         "shops",
         "competitive",
+        "trainers",
         "megas",
         "gym-rewards",
         "fights",
@@ -2722,7 +2723,7 @@ begin
   other_badges = sample.map {{ |trainer| read.call(trainer) }}
 ensure
   $PokemonGlobal.z_draw_seed = seed
-  $Trainer.badges = badges
+  $Trainer.instance_variable_set(:@badges, badges)
 end
 [first, again, other_seed, other_badges]
 """
@@ -17690,7 +17691,7 @@ ensure
   kernel.send(:alias_method, :pbConfirmMessage, :z_check_field_confirm)
   Object.send(:alias_method, :pbHiddenMoveAnimation, :z_check_field_animation)
   $Trainer.party = own
-  $Trainer.badges = badges
+  $Trainer.instance_variable_set(:@badges, badges)
   $PokemonMap.strengthUsed = strength_used
 end
 r
@@ -24852,6 +24853,227 @@ def check_competitive(session: Session, result: CheckResult) -> None:
         and not any("package bought POKEBALL" in line for line in lines),
         f"log: {[line.split('package ', 1)[-1] for line in lines]}",
     )
+
+
+TRAINERS_LINE = "package trainers ready"
+TRAINER_CHOICES_LINE = "package trainer choices ready"
+TRAINERS_TYPES = ("LIDER7", "CRISANTO5", "ALTOMANDOF1")
+TRAINERS_TIERS = {
+    "LIDER7": "boss",
+    "CRISANTO5": "boss",
+    "ALTOMANDOF1": "finale",
+    "CAMPESINO": "trainer",
+}
+TRAINERS_LEVELS = (20, 40, 70)
+TRAINERS_DRAWS = 200
+TRAINERS_ROLLS = 300
+TRAINERS_FREEZE = ("BLISSEY", ("ICEBEAM", "FOULPLAY", "FUSIONFLARE", "DARKPULSE"), "CROBAT")
+TRAINERS_SOURCE = (
+    BATTLE_SOURCE
+    + r"""
+world = $PokemonGlobal
+settings = ZPackage.settings
+keys = ZTrainers::OWN_ATTACKS.values | ZTrainerAI::CUTS.values |
+  [ZTrainers::FROM, ZTrainers::RANDOM, ZTrainers::OWN_ODDS, ZTrainers::LOW_POWER, ZTrainers::LOW_UNTIL,
+   ZTrainers::NO_WEAK_FROM, ZTrainerAI::SMART]
+saved = {}
+keys.each { |key| saved[key] = settings[key] }
+kept = [world.random_moves, world.refreshed_moves, world.random_abs_pokemon, world.z_draw_trainers, world.z_trainer_moves]
+badges = $Trainer.badges
+world.random_moves, world.refreshed_moves, world.random_abs_pokemon =
+  Marshal.load(Marshal.dump([world.random_moves, world.refreshed_moves, world.random_abs_pokemon]))
+world.z_draw_trainers = {}
+world.z_trainer_moves = {}
+hold = lambda { |count| $Trainer.instance_variable_set(:@badges, (0...badges.length).map { |place| place < count }) }
+names = lambda { |pokemon| pokemon.moves.map { |move| move.id }.select { |id| id > 0 }.map { |id| getConstantName(PBMoves, id) } }
+rows = load_data("Data/trainers.dat")
+team = lambda do |type|
+  id = getConst(PBTrainers, type.to_sym)
+  raw = rows.find { |row| row[0] == id }
+  loaded = pbLoadTrainer(id, raw[1], raw[4])[2]
+  [loaded.map { |pokemon| names.call(pokemon) },
+   raw[3].map { |poke| poke[3, 4].select { |move| move.to_i > 0 }.map { |move| getConstantName(PBMoves, move) } },
+   loaded.map { |pokemon| ZTrainers.typed(pokemon.moves.map { |move| move.id }.select { |move| ZTrainers.attack?(move) }, [pokemon.type1, pokemon.type2]).length }]
+end
+r = {}
+begin
+  from = settings[ZTrainers::FROM]
+  r["from"] = from
+  r["tiers"] = {tiers}.map { |type| ZTrainers.tier(type).to_s }
+  r["teams"] = {types}.map do |type|
+    hold.call(from - 1)
+    before = team.call(type)
+    hold.call(from)
+    first = team.call(type)
+    again = team.call(type)
+    changed = settings[ZTrainers::OWN_ODDS]
+    settings[ZTrainers::OWN_ODDS] = 0
+    after_change = team.call(type)
+    settings[ZTrainers::OWN_ODDS] = changed
+    settings[ZTrainers::RANDOM] = false
+    off = team.call(type)
+    settings[ZTrainers::RANDOM] = true
+    [type, before, first, again[0] == first[0], after_change[0] == first[0], off[0]]
+  end
+  water = [getConst(PBTypes, :WATER)]
+  r["pools"] = {levels}.map do |level|
+    pool = ZTrainers.pool(level)
+    sets = (0...{draws}).map { |index| ZTrainers.draw(water, level, 0, ["check", level, index], 7) }
+    drawn = sets.flatten
+    [level, pool.length, pool.map { |move| ZTrainers.power(move) }.max,
+     drawn.all? { |move| pool.include?(move) }, sets.all? { |set| set.any? { |move| ZTrainers.attack?(move) } },
+     sets.all? { |set| set.uniq.length == set.length }, ZTrainers.typed(drawn, water).length * 100 / drawn.length,
+     pool.any? { |move| getConstantName(PBMoves, move) == "TACKLE" }]
+  end
+  r["own"] = (0..4).map do |wanted|
+    (0...{draws}).map do |index|
+      set = ZTrainers.draw(water, 70, wanted, ["check own", index], 7)
+      ZTrainers.typed(set.select { |move| ZTrainers.attack?(move) }, water).length
+    end.min
+  end
+  fight = lambda do |type, count, frozen|
+    hold.call(count)
+    mine = make.call(:{foe}, 60)
+    his = make.call(:{user}, 60)
+    {moves}.each_with_index { |name, slot| his.moves[slot] = PBMove.new(getConst(PBMoves, name.to_sym)) }
+    [mine, his].each do |pokemon|
+      pokemon.item = 0
+      6.times { |stat| pokemon.iv[stat] = 20; pokemon.ev[stat] = 85 }
+      pokemon.setNature(:HARDY)
+      pokemon.calcStats
+      pokemon.hp = pokemon.totalhp
+    end
+    if frozen
+      mine.hp = mine.totalhp * 55 / 100
+      mine.status = PBStatuses::FROZEN
+    end
+    made = PokeBattle_Battle.new(scene, [mine], [his], PokeBattle_Trainer.new("A", 1), PokeBattle_Trainer.new("B", getConst(PBTrainers, type.to_sym)))
+    made.internalbattle = false
+    scene.pbStartBattle(made)
+    made.battlers[0].pbInitialize(mine, 0, false)
+    made.battlers[1].pbInitialize(his, 0, false)
+    [2, 3].each { |place| made.battlers[place].pbInitBlank }
+    [0, 1].each { |place| made.battlers[place].ability = 0; made.battlers[place].turncount = 1 }
+    picks = [0, 0, 0, 0]
+    {rolls}.times do
+      made.choices[1] = [0, 0, nil, -1]
+      made.pbChooseMoves(1)
+      picks[made.choices[1][1]] += 1 if made.choices[1][0] == 1
+    end
+    [picks, made.z_trainer_ai.to_s]
+  end
+  r["choices"] = [["LIDER7", from - 1], ["LIDER7", from], ["CAMPESINO", from]].map do |type, count|
+    [type, count, fight.call(type, count, false), fight.call(type, count, true)]
+  end
+  settings[ZTrainerAI::SMART] = false
+  r["choices_off"] = fight.call("LIDER7", from, true)
+ensure
+  saved.each_pair { |key, value| settings[key] = value }
+  world.random_moves, world.refreshed_moves, world.random_abs_pokemon, world.z_draw_trainers, world.z_trainer_moves = kept
+  $Trainer.instance_variable_set(:@badges, badges)
+end
+r["back"] = saved.all? { |key, value| settings[key] == value } && $Trainer.badges.equal?(badges)
+r
+"""
+)
+
+
+def trainers_source() -> str:
+    user, moves, foe = TRAINERS_FREEZE
+    source = TRAINERS_SOURCE
+    for key, value in {
+        "{tiers}": json.dumps(list(TRAINERS_TIERS)),
+        "{types}": json.dumps(TRAINERS_TYPES),
+        "{levels}": json.dumps(TRAINERS_LEVELS),
+        "{draws}": str(TRAINERS_DRAWS),
+        "{rolls}": str(TRAINERS_ROLLS),
+        "{user}": user,
+        "{moves}": json.dumps(moves),
+        "{foe}": foe,
+    }.items():
+        source = source.replace(key, value)
+    return source
+
+
+def trainers_written(loaded: list[list[str]], written: list[list[str]]) -> int:
+    return sum(len(set(moves) & set(own)) for moves, own in zip(loaded, written, strict=False))
+
+
+def check_trainers(session: Session, result: CheckResult) -> None:
+    for line in (TRAINERS_LINE, TRAINER_CHOICES_LINE):
+        count = len(log_lines(session, line))
+        result.expect(count == 1, f"{count} '{line}' log lines")
+    if eval_json(session, "ZDraw.on?") is not True:
+        raise CheckError("no game set up by the package, with the randomizer on, is loaded")
+    failed = len(log_lines(session, "exception in trainer"))
+    settings = eval_json(session, "ZPackage.settings")
+    read = eval_json(session, trainers_source())
+    result.expect(
+        read["tiers"] == list(TRAINERS_TIERS.values()),
+        f"{', '.join(TRAINERS_TIERS)} are {read['tiers']}",
+    )
+    start = read["from"]
+    for kind, before, first, again, unchanged, off in read["teams"]:
+        total = sum(len(moves) for moves in before[1])
+        for loaded, when in (
+            (before[0], f"at {start - 1} badges"),
+            (off, "with trainerRandomMoves off"),
+        ):
+            same = trainers_written(loaded, before[1])
+            result.expect(
+                same >= total * 3 // 4,
+                f"{kind} {when} keeps {same} of its {total} written moves",
+            )
+        result.see(f"{kind} at {start} badges: {first[0]}")
+        result.expect(first[0] != before[0], f"{kind} at {start} badges has other moves")
+        wanted = settings[{"boss": "bossOwnType", "finale": "finaleOwnType"}[TRAINERS_TIERS[kind]]]
+        result.expect(
+            min(first[2]) >= wanted,
+            f"{kind}: attacks of its own type per Pokémon {first[2]}, {wanted} wanted",
+        )
+        result.expect(again, f"{kind} loaded again has the same moves: {again}")
+        result.expect(unchanged, f"{kind} keeps them when the settings change: {unchanged}")
+    for level, size, most, inside, attacks, distinct, typed, tackle in read["pools"]:
+        low = level <= settings["trainerLowPowerUntil"]
+        weak = level < settings["trainerNoWeakFrom"]
+        result.expect(
+            inside
+            and attacks
+            and distinct
+            and tackle is weak
+            and (not low or most <= settings["trainerLowPower"]),
+            f"level {level}: {size} moves, highest power {most}, Tackle among them {tackle}; "
+            f"drawn from them {inside}, always an attack {attacks}, no repeats {distinct}, "
+            f"{typed}% Water for a Water type",
+        )
+    result.expect(
+        all(got >= wanted for wanted, got in enumerate(read["own"])),
+        f"with 0 to 4 own-type attacks asked, the fewest got are {read['own']}",
+    )
+    best = TRAINERS_FREEZE[1][0]
+    shares = {}
+    for kind, count, (fresh, _), (frozen, mode) in read["choices"]:
+        shares[kind, count] = frozen[0] * 100 // max(1, sum(frozen))
+        result.expect(
+            mode == ("on" if count >= start else "off"),
+            f"{kind} at {count} badges, the package choosing: {mode}",
+        )
+        result.see(
+            f"{kind} at {count} badges against {TRAINERS_FREEZE[2]}: {TRAINERS_FREEZE[1]} "
+            f"picked {fresh}, once it is frozen {frozen}"
+        )
+    result.expect(
+        shares["LIDER7", start] >= 90,
+        f"a leader at {start} badges uses {best} again on a frozen target "
+        f"{shares['LIDER7', start]}% of the time, {shares['LIDER7', start - 1]}% before",
+    )
+    result.expect(
+        read["choices_off"][1] == "off",
+        f"with trainerSmart off the package chooses: {read['choices_off'][1]}",
+    )
+    count = len(log_lines(session, "exception in trainer")) - failed
+    result.expect(count == 0, f"{count} exceptions while choosing")
+    result.expect(read["back"] is True, f"settings and badges put back: {read['back']}")
 
 
 MEGAS_SOURCE = """
@@ -32809,6 +33031,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "battle-items": check_battle_items,
     "shops": check_shops,
     "competitive": check_competitive,
+    "trainers": check_trainers,
     "megas": check_megas,
     "gym-rewards": check_gym_rewards,
     "fights": check_fights,

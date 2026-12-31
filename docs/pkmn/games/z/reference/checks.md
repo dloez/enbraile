@@ -54,6 +54,7 @@ What each `z check` of series 2's package looks at and what it needs to run. The
 | `wild-drops` | What wild Pokémon hold |
 | `battle-items` | Items used in battle come back, and none is duplicated |
 | `shops`, `competitive` | The bans in marts, crafting, prizes and gifts; one of each competitive item |
+| `trainers` | Trainers' moves and choices on both sides of `trainersFrom`: the pools by level, the same moves on a reload, each switch off, and a good attack used again on a target it froze |
 | `megas` | Mega Evolution follows its setting |
 | `gym-rewards`, `league-rewards` | Each reward's offers, draws and payment |
 | `replays` | The Showdown logs of a leader's fight with a Mega Evolution, weather and a Substitute, a double battle and a wild loss |

@@ -33,6 +33,8 @@ module ZPackage
   CAPTURES_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar la regla de una captura por mapa (%s). " \
                    "Vuelve a descargar el juego de la Randomlocke."
   REPLACING_ERROR = "La elección de a quién reemplazar no se puede aplicar a este juego:\n%s\nVuelve a descargar el juego."
+  TRAINERS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los entrenadores (%s). " \
+                   "Vuelve a descargar el juego de la Randomlocke."
   STRONG_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el límite de Pokémon fuertes del equipo (%s). " \
                  "Vuelve a descargar el juego de la Randomlocke."
   LEVEL_CAPS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los límites de nivel (%s). " \
@@ -203,6 +205,7 @@ module ZPackage
     offer_gym_rewards
     roll_shinies
     hatch_fallen
+    change_trainers
     sync_with_site
     mark_battles
     record_fights
@@ -465,6 +468,14 @@ module ZPackage
   rescue Exception => error
     log_exception("fallen", error)
     raise sprintf(FALLEN_ERROR, error.message)
+  end
+
+  def self.change_trainers
+    ZTrainers.install
+    ZTrainerAI.install
+  rescue Exception => error
+    log_exception("trainers", error)
+    raise sprintf(TRAINERS_ERROR, error.message)
   end
 
   def self.sync_with_site
