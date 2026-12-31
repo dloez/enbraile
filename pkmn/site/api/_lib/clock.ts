@@ -43,7 +43,7 @@ export const CLOCK_TRIGGERS = (TICKING.length + 1) * OPS.length;
 
 export function ensureClock(client: Database.Database): void {
   client.transaction(() => {
-    client.prepare("INSERT OR IGNORE INTO league_clock (id, value) VALUES (1, 1)").run();
+    client.prepare("INSERT INTO league_clock (id, value) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET value = value + 1").run();
     for (const statement of clockTriggers()) client.prepare(statement).run();
   }).immediate();
   const { held } = client.prepare("SELECT count(*) AS held FROM sqlite_master WHERE type = 'trigger' AND name LIKE '%\\_league\\_clock\\_%' ESCAPE '\\'").get() as { held: number };

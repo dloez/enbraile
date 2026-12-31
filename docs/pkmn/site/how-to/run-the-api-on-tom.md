@@ -42,7 +42,7 @@ A push to `main` touching `pkmn/site/` or a series' rulebook (`docs/pkmn/series/
 | `ghcr.io/dloez/enbraile-pkmn-api` | `Dockerfile` | none | the API |
 | `ghcr.io/dloez/enbraile-pkmn-web` | `web.Dockerfile` | `VITE_ROOT_URL=https://enbraile.vip` | the frontend, on the API's origin |
 
-Both packages are public, so the cluster pulls them without credentials. Flux's image automation `enbraile-production` in `dloez` picks the newest tag of each within minutes, writes it into `pkmn.yaml` on `dloez`'s `main` (a commit `deploy enbraile <images>` by `fluxcdbot`) and rolls it out, the API's Deployment with `Recreate`.
+Both packages are public, so the cluster pulls them without credentials. Flux's image automation `enbraile-production` in `dloez` picks the newest tag of each within minutes, writes it into `pkmn.yaml` on `dloez`'s `main` (a commit `deploy enbraile <images>` by `fluxcdbot`) and rolls it out, each new pod ready before the old one ends.
 
 The API's image carries the same driver as home's (`better-sqlite3` 13.2.0, its `prebuilds/linux-arm64.node`) on the same base, which [home's probe](../../../home/site/how-to/run-the-api-on-tom.md#2-build-the-image) loads on `tom`; the same probe with the pkmn image checks it again.
 
@@ -54,7 +54,7 @@ The variables are in `homelab/apps/tom/pkmn.yaml` in `dloez`: `SITE_URL` `https:
 
 Only to replace production's data with a file made elsewhere, as the cutover did with its converted files; any other change to the file goes through the API. Home's file first, then pkmn's, as [home's step 4](../../../home/site/how-to/run-the-api-on-tom.md#4-replace-the-database-file) does: scale to 0, wait for the pod to go, start a one-off pod of the Deployment's image mounting the volume, remove the old file with its `-wal` and `-shm`, `kubectl cp` the new one, delete the pod, scale to 1. For pkmn the namespace is `pkmn`, the Deployment `pkmn-api`, the claim `pkmn-api-data`, the file `pkmn.db`. Back the volume up first ([How to Cut Home and pkmn Over to tom → Back Up a Volume Now](../../../general/how-to/cut-home-and-pkmn-over-to-tom.md#back-up-a-volume-now)): the file it replaces is gone otherwise.
 
-While a Deployment is at 0, and for a few seconds after it is back, the front door answers `503` until its health check sees the new pod; a deploy with one pod looks the same.
+While a Deployment is at 0, and for a few seconds after it is back, `/api/` answers `502`; the pages still load, since the front door checks the frontend alone.
 
 ## Verification
 
