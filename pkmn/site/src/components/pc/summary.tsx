@@ -1,10 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowRight, ArrowUp, TriangleAlert } from "lucide-react";
+import { ArrowRight, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { displayName, fightStat, learnCount, STAT_LABELS, type BagTm, type Mon, type MoveInfo, type OtherForm, type SheetIcon, type StatID } from "../../../shared/mon";
 import { UnknownMark } from "@/components/marks";
 import { MonSprite } from "@/components/pc/mon-sprite";
+import { ColumnNames } from "@/components/pc/move-columns";
+import { nextSort, sortRows, type Sort, type SortKey } from "@/components/pc/move-sort";
 import { MonImage } from "@/feed/mon";
 import type { ExportGap } from "../../../shared/snapshot";
 import { categoryLabel, typeLabel } from "../../../shared/dex-text";
@@ -40,11 +42,6 @@ const t = messages({
     noMoves: "No moves in this export",
     moves: "Moves",
     canLearn: "Can learn",
-    sortBy: (name: string) => `Sort by ${name}`,
-    accuracy: "Accuracy",
-    category: "Category",
-    pow: "Pow",
-    acc: "Acc",
     noLevels: "No move levels in this snapshot: upload its save again to see them",
     upToCap: (level: number, gym: number) => `Moves up to level ${level}, Gym ${gym}'s cap`,
     noTmRolls: "No TM rolls in this export: TMs the game has not rolled for it yet are missing",
@@ -92,11 +89,6 @@ const t = messages({
     noMoves: "No hay movimientos en esta exportación",
     moves: "Movimientos",
     canLearn: "Puede aprender",
-    sortBy: (name: string) => `Ordenar por ${name}`,
-    accuracy: "Precisión",
-    category: "Categoría",
-    pow: "Pot",
-    acc: "Prec",
     noLevels: "No hay niveles de movimientos en esta captura: vuelve a subir su partida para verlos",
     upToCap: (level: number, gym: number) => `Movimientos hasta el nivel ${level}, el límite del gimnasio ${gym}`,
     noTmRolls: "No hay tiradas de MT en esta exportación: faltan las MT que el juego aún no le ha tirado",
@@ -431,69 +423,6 @@ function Stats({ mon }: { mon: Mon }) {
 
 const moveGrid = "grid-cols-[56px_minmax(0,1fr)_72px_38px_38px] gap-x-1";
 const headClass = "grid items-end pr-2.75 pb-1 pl-2.25 font-heading leading-none text-muted-foreground";
-
-type SortKey = "category" | "power" | "accuracy";
-type Sort = { key: SortKey; dir: "asc" | "desc" } | null;
-
-const CATEGORY_ORDER: Record<string, number> = { Physical: 0, Special: 1, Status: 2 };
-const FIRST_DIR: Record<SortKey, "asc" | "desc"> = { category: "asc", power: "desc", accuracy: "desc" };
-
-function sortValue(move: MoveInfo, key: SortKey): number | null {
-  if (key === "category") return move.category ? (CATEGORY_ORDER[move.category] ?? 3) : null;
-  if (key === "power") return move.power;
-  return move.type ? (move.accuracy ?? 101) : null;
-}
-
-function sortRows<T extends { move: MoveInfo }>(rows: readonly T[], sort: Sort): T[] {
-  if (!sort) return [...rows];
-  const sign = sort.dir === "asc" ? 1 : -1;
-  return [...rows].sort((a, b) => {
-    const x = sortValue(a.move, sort.key);
-    const y = sortValue(b.move, sort.key);
-    if (x === y) return 0;
-    if (x === null) return 1;
-    if (y === null) return -1;
-    return (x - y) * sign;
-  });
-}
-
-function nextSort(sort: Sort, key: SortKey): Sort {
-  if (sort?.key !== key) return { key, dir: FIRST_DIR[key] };
-  if (sort.dir === FIRST_DIR[key]) return { key, dir: sort.dir === "asc" ? "desc" : "asc" };
-  return null;
-}
-
-function ColumnNames({ sort, onSort }: { sort: Sort; onSort: (key: SortKey) => void }) {
-  const columns: [SortKey, string, string][] = [
-    ["category", t.category, t.category],
-    ["power", t.pow, t.power],
-    ["accuracy", t.acc, t.accuracy],
-  ];
-  return (
-    <>
-      {columns.map(([key, short, full]) => {
-        const on = sort?.key === key;
-        const Arrow = sort?.dir === "asc" ? ArrowUp : ArrowDown;
-        return (
-          <button
-            key={key}
-            type="button"
-            aria-label={t.sortBy(full)}
-            aria-pressed={on}
-            onClick={() => onSort(key)}
-            className={cn(
-              "flex w-full cursor-pointer flex-col items-center gap-0.5 rounded-md border-none px-0.5 pt-1 pb-0.5 font-heading text-[1.3125rem] leading-none whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              on ? "bg-face text-primary" : "bg-transparent text-muted-foreground hover:bg-face hover:text-foreground",
-            )}
-          >
-            {short}
-            <Arrow aria-hidden="true" className={cn("size-3 flex-none", !on && "invisible")} strokeWidth={3} />
-          </button>
-        );
-      })}
-    </>
-  );
-}
 
 interface MoveRow {
   key: string;

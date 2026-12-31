@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { CategoryTag, TypeTag } from "@/components/pc/summary";
+import { ColumnNames } from "@/components/pc/move-columns";
+import { nextSort, sortRows, type Sort } from "@/components/pc/move-sort";
 import { UnknownMark } from "@/components/marks";
 import { cn } from "@/lib/utils";
 import { describeMove, describeTm } from "../../../shared/describe";
@@ -27,9 +29,6 @@ const t = messages({
     search: "Search",
     leaveEmpty: "Leave the slot empty",
     lv: "Lv",
-    category: "Category",
-    pow: "Pow",
-    acc: "Acc",
   },
   es: {
     current: "Movimientos actuales",
@@ -46,9 +45,6 @@ const t = messages({
     search: "Buscar",
     leaveEmpty: "Dejar el hueco vacío",
     lv: "Nv",
-    category: "Categoría",
-    pow: "Pot",
-    acc: "Prec",
   },
 });
 
@@ -119,6 +115,7 @@ export function MoveEditor({ sheet, mon, movesGen, rule, freePool, moves, at, ba
   onPick: (move: string | null) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>(null);
   const labels = useMemo(() => tmLabels(sheet.tms), [sheet]);
   const learned = useLearnset(mon.free ? mon.species.id : null);
   const groups = useMemo(() => options(sheet, mon, labels, movesGen, rule, freePool, learned), [sheet, mon, labels, movesGen, rule, freePool, learned]);
@@ -152,14 +149,12 @@ export function MoveEditor({ sheet, mon, movesGen, rule, freePool, moves, at, ba
           if (shown.length === 0) return null;
           return (
             <section key={group.name} aria-label={group.name} className="flex flex-col gap-0.5">
-              <h3 className="m-0 grid grid-cols-[3.25rem_minmax(0,1fr)_60px_26px_28px] items-end gap-x-2.5 px-2 pt-2 pb-1 font-heading text-[1.125rem] leading-none font-normal text-muted-foreground">
+              <h3 className="m-0 grid grid-cols-[3.25rem_minmax(0,1fr)_72px_38px_38px] items-end gap-x-1.5 px-2 pt-2 pb-1 font-heading text-[1.125rem] leading-none font-normal text-muted-foreground">
                 <span className="text-right">{group.name === t.relearner ? t.lv : ""}</span>
                 <span>{group.name}</span>
-                <span className="text-center whitespace-nowrap">{t.category}</span>
-                <span className="text-right">{t.pow}</span>
-                <span className="text-right">{t.acc}</span>
+                <ColumnNames sort={sort} onSort={(key) => setSort((current) => nextSort(current, key))} />
               </h3>
-              {shown.map(({ move, label }) => {
+              {sortRows(shown, sort).map(({ move, label }) => {
                 const taken = moves.includes(move.id);
                 return (
                   <button
@@ -169,7 +164,7 @@ export function MoveEditor({ sheet, mon, movesGen, rule, freePool, moves, at, ba
                     onClick={() => onPick(move.id)}
                     className="flex flex-none cursor-pointer flex-col gap-px rounded-[10px] border-none bg-transparent pt-1.25 pr-2 pb-1.5 pl-1.5 text-left text-foreground outline-none enabled:hover:bg-cell focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40"
                   >
-                    <span className="grid w-full grid-cols-[3.25rem_52px_minmax(0,1fr)_60px_26px_28px] items-center gap-x-2.5">
+                    <span className="grid w-full grid-cols-[3.25rem_52px_minmax(0,1fr)_72px_38px_38px] items-center gap-x-1.5">
                       <span className="text-right font-heading text-[1.3125rem] text-subtle">{label}</span>
                       <TypeTag type={move.type} className="px-0 text-base leading-5.25" />
                       <span className="min-w-0 truncate text-sm font-extrabold">
@@ -177,10 +172,10 @@ export function MoveEditor({ sheet, mon, movesGen, rule, freePool, moves, at, ba
                         {move.marked && <UnknownMark />}
                       </span>
                       <CategoryTag category={move.category} className="justify-self-center text-base leading-5.25" />
-                      <span className="text-right font-heading text-[1.3125rem] text-white">{move.power ?? "—"}</span>
-                      <span className="text-right font-heading text-[1.3125rem] text-white">{move.accuracy ?? "—"}</span>
+                      <span className="text-center font-heading text-[1.3125rem] text-white">{move.power ?? "—"}</span>
+                      <span className="text-center font-heading text-[1.3125rem] text-white">{move.accuracy ?? "—"}</span>
                     </span>
-                    {move.desc && <span className="pl-[3.875rem] text-[0.8125rem] leading-[1.35] text-subtle">{move.desc}</span>}
+                    {move.desc && <span className="pl-[3.625rem] text-[0.8125rem] leading-[1.35] text-subtle">{move.desc}</span>}
                   </button>
                 );
               })}
