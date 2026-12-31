@@ -1081,9 +1081,11 @@ const FIGHT_REPLAY = `|gametype|singles
 |switch|p2a: Chansey|chansey, L20, F|130/130|[from] teleport|[silent]
 |-message|¡Adelante Llama!
 |switch|p1a: Llama|charizard, L60, M|179/179|[from] teleport|[silent]
+|-ability|p1a: Llama|blaze|[silent]
 |turn|1
 |-message|¡Llama megaevoluciona gracias al vínculo con Red!
 |detailschange|p1a: Llama|charizardmegax, L60, M|[silent]
+|-ability|p1a: Llama|toughclaws|[silent]
 |-message|¡Llama ha Mega Evolucionado en Mega Charizard X!
 |-message|¡Llama ha usado Día Soleado!
 |move|p1a: Llama|sunnyday||[silent]
@@ -1130,6 +1132,7 @@ const FIGHT_REPLAY = `|gametype|singles
 |-message|¡Llama, cambio! ¡Vuelve aquí!
 |-message|¡Adelante! ¡Pidgeot!
 |switch|p1a: Pidgeot|pidgeot, L100, M|304/304|[from] teleport|[silent]
+|-ability|p1a: Pidgeot|keeneye|[silent]
 |-message|¡Chansey rival ha usado Tóxico!
 |move|p2a: Chansey|toxic|p1a: Pidgeot|[silent]
 |-status|p1a: Pidgeot|tox|[silent]

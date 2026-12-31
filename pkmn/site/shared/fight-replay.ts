@@ -28,6 +28,7 @@ const DRAWN = new Set([
   "win",
   "tie",
   "-message",
+  "-ability",
   "-anim",
   "-damage",
   "-heal",
@@ -48,6 +49,8 @@ const DETAILS_AT: Record<string, number> = { poke: 2, switch: 2, replace: 2, det
 
 const MOVE_AT: Record<string, number> = { move: 2, "-anim": 2 };
 
+const ABILITY_AT: Record<string, number> = { "-ability": 2 };
+
 function speciesNamed(details: string): string {
   const [id = "", ...rest] = details.split(", ");
   const species = dexFor(REPLAY_GEN).species.get(id);
@@ -57,6 +60,17 @@ function speciesNamed(details: string): string {
 function moveNamed(id: string): string {
   const move = dexFor(REPLAY_GEN).moves.get(id);
   return move.exists ? move.name : id;
+}
+
+function abilityNamed(id: string): string {
+  const ability = dexFor(REPLAY_GEN).abilities.get(id);
+  return ability.exists ? ability.name : id;
+}
+
+function partNamed(command: string, at: number, part: string): string {
+  if (at === DETAILS_AT[command]) return speciesNamed(part);
+  if (at === MOVE_AT[command]) return moveNamed(part);
+  return at === ABILITY_AT[command] ? abilityNamed(part) : part;
 }
 
 export function fightReplay(data: unknown): string | null {
@@ -69,9 +83,7 @@ export function fightReplay(data: unknown): string | null {
       const parts = line.split("|");
       const command = parts[1] ?? "";
       if (parts[0] !== "" || !DRAWN.has(command)) return [];
-      const details = DETAILS_AT[command];
-      const move = MOVE_AT[command];
-      return [parts.map((part, i) => (i - 1 === details ? speciesNamed(part) : i - 1 === move ? moveNamed(part) : part)).join("|")];
+      return [parts.map((part, i) => partNamed(command, i - 1, part)).join("|")];
     });
   return lines.length ? lines.join("\n") : null;
 }

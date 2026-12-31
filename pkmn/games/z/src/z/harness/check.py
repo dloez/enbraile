@@ -32639,6 +32639,9 @@ begin
   lead = known.call(make.call(:CHARIZARD, 60, :SPLASH, nil, false), [:SUNNYDAY, :SUBSTITUTE, :SWORDSDANCE, :FLAMETHROWER])
   lead.item = getConst(PBItems, :CHARIZARDITEX)
   lead.name = "Llama|<b>[x]"
+  def lead.ability
+    getConst(PBAbilities, isMega? ? :TOUGHCLAWS : :BLAZE)
+  end
   back = known.call(make.call(:PIDGEOT, 100, :SWIFT, nil, false), [:SWIFT])
   first = known.call(make.call(:CHANSEY, 20, :SPLASH, nil, false), [:TOXIC])
   second = known.call(make.call(:FORRETRESS, 30, :SPLASH, nil, false), [:STEALTHROCK])
@@ -32682,8 +32685,10 @@ REPLAY_WON = [
     "|poke|p1|charizard, L60,",
     "|switch|p2a: Chansey|chansey, L20,",
     "|switch|p1a: Llama [x]|charizard, L60,",
+    "|-ability|p1a: Llama [x]|blaze|[silent]",
     "|turn|1",
     "|detailschange|p1a: Llama [x]|charizardmegax, L60,",
+    "|-ability|p1a: Llama [x]|toughclaws|[silent]",
     "|-message|¡Llama [x] ha usado Día Soleado!",
     "|move|p1a: Llama [x]|sunnyday||[silent]",
     "|-weather|SunnyDay|[silent]",
@@ -32698,6 +32703,7 @@ REPLAY_WON = [
     "|-damage|p2a: Forretress|0 fnt|[silent]",
     "|faint|p2a: Forretress|[silent]",
     "|switch|p1a: Pidgeot|pidgeot, L100,",
+    "|-ability|p1a: Pidgeot|runaway|[silent]",
     "|-weather|none|[silent]",
     "|faint|p2a: Chansey|[silent]",
     "|win|",
@@ -32756,6 +32762,8 @@ def check_replays(session: Session, result: CheckResult) -> None:
             line for line in (replay or "").split("\n") if line in ("|-message|", "|-message|?")
         ]
         result.expect(not blank, f"the {name} fight's log has no blank message: {blank}")
+        rival = [line for line in (replay or "").split("\n") if line.startswith("|-ability|p2")]
+        result.expect(not rival, f"the {name} fight's log tells no rival's ability: {rival}")
 
 
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {

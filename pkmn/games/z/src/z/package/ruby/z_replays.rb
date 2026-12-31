@@ -171,6 +171,7 @@ module ZReplays
       shown = @shown[battler.index]
       return unless battler.pokemon.equal?(shown[:pokemon])
       look_seen(battler, shown)
+      ability_seen(battler, shown) if battler.index % 2 == 0
       status_seen(battler, shown)
       health_seen(battler, shown)
       stages_seen(battler, shown)
@@ -191,8 +192,16 @@ module ZReplays
         line("replace", ident(battler.index), look, health(battler), SILENT)
         shown[:stages] = {}
         shown[:substitute] = false
+        shown[:ability] = nil
       end
       shown[:look] = look
+    end
+
+    def ability_seen(battler, shown)
+      now = battler.ability.to_i
+      return if now == 0 || now == shown[:ability]
+      line("-ability", ident(battler.index), ZSync.ability_id(now) || clean(PBAbilities.getName(now)), SILENT)
+      shown[:ability] = now
     end
 
     def status_seen(battler, shown)
