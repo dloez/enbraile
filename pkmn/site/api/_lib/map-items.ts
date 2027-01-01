@@ -154,11 +154,12 @@ const badgeList = syncState.shape.trainer.shape.badges;
 
 const progressState = syncState.pick({ selfSwitches: true, switches: true, variables: true });
 
-type Progress = { selfSwitches: Set<string>; switches: Set<number>; variables: Record<string, number> };
+type Progress = { selfSwitches: Set<string>; switches: Set<number>; variables: Record<string, number>; visited: Set<number> };
 
 function meets(rule: DoneRule, held: Progress): boolean {
   if ("self" in rule) return held.selfSwitches.has(rule.self);
   if ("switch" in rule) return held.switches.has(rule.switch);
+  if ("visited" in rule) return held.visited.has(rule.visited);
   return (held.variables[String(rule.variable)] ?? 0) >= rule.value;
 }
 
@@ -319,7 +320,7 @@ async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Prom
       used: used.data,
     };
     if (!state?.success) return [out];
-    const held = { selfSwitches: new Set(state.data.selfSwitches), switches: new Set(state.data.switches), variables: state.data.variables };
+    const held = { selfSwitches: new Set(state.data.selfSwitches), switches: new Set(state.data.switches), variables: state.data.variables, visited: new Set(place.success ? place.data.visited : []) };
     const byFeed = !held.selfSwitches.size && !held.switches.size ? fought.get(player.id) : undefined;
     const done = doneKeys(maps, held, byFeed);
     const gone = goneKeys(maps, held, new Set(done));

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const MAP_ITEM_KINDS = ["ball", "tm", "stone", "hidden", "berries"] as const;
 
-export const MAP_OBJECT_KINDS = ["story", "trainer", "prodigy", "trade", "mission", "giftPokemon", "giftItem", "recipe", "materials", "money", "questItem", "door", "riddle", "encounter", "nest", "boss", "mart", "service"] as const;
+export const MAP_OBJECT_KINDS = ["story", "trainer", "prodigy", "trade", "mission", "giftPokemon", "giftItem", "recipe", "materials", "money", "questItem", "door", "portal", "riddle", "encounter", "nest", "boss", "mart", "service"] as const;
 
 export const MAP_SPOT_KINDS = [...MAP_ITEM_KINDS, ...MAP_OBJECT_KINDS] as const;
 
@@ -14,6 +14,7 @@ export const doneRule = z.union([
   z.object({ self: z.string().regex(SELF_SWITCH) }),
   z.object({ switch: z.int().min(1) }),
   z.object({ variable: z.int().min(1), value: z.number() }),
+  z.object({ visited: z.int().min(1) }),
 ]);
 
 export const askedSpecies = z.object({ id: z.string(), name: z.string() });

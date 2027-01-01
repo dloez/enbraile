@@ -2172,6 +2172,7 @@ GROUPS = {
         "closed",
         "gym-doors",
         "cafes",
+        "lottery",
         "escapes",
         "scripted-fights",
         "fossils",
@@ -22843,6 +22844,64 @@ def check_cafes(session: Session, result: CheckResult) -> None:
         )
 
 
+LOTTERY = (162, 18)
+LOTTERY_OVER = "Ya recogiste el premio de tu cupón. Solo hay uno por persona."
+LOTTERY_SCRIPTS = ["pbSetLotteryNumber(1)", "Kernel.pbReceiveItem(PBItems::ULTRABALL)"]
+LOTTERY_SOURCE = """
+switches = $game_self_switches
+held = $game_map.instance_variable_get(:@map_id)
+mark = $PokemonGlobal.z_package_version
+begin
+  pages = load_data(sprintf("Data/Map%03d.rxdata", {map})).events[{event}].pages
+  $game_map.instance_variable_set(:@map_id, {map})
+  read = lambda do |page, letters, marked|
+    own = pages[page].list
+    $game_self_switches = Game_SelfSwitches.new
+    letters.each { |letter| $game_self_switches[[{map}, {event}, letter]] = true }
+    $PokemonGlobal.z_package_version = marked ? mark : nil
+    interpreter = Interpreter.new
+    interpreter.setup(own, {event}, {map})
+    list = interpreter.instance_variable_get(:@list)
+    [list.equal?(own), list.select { |command| command.code == 355 }.map { |command| command.parameters[0] },
+     list.select { |command| command.code == 123 }.map { |command| command.parameters },
+     list.length == 2 ? list[0].parameters[0] : nil]
+  end
+  {
+    "first" => read.call(0, [], true),
+    "again" => read.call(0, ["C"], true),
+    "same_day" => read.call(1, ["A", "C"], true),
+    "before" => read.call(1, ["A"], true)[0],
+    "next_day" => read.call(2, ["A", "C"], true)[0],
+    "pending" => read.call(3, ["B", "C"], true)[0],
+    "unmarked" => read.call(0, [], false)[0]
+  }
+ensure
+  $game_self_switches = switches
+  $game_map.instance_variable_set(:@map_id, held)
+  $PokemonGlobal.z_package_version = mark
+end
+"""
+
+
+def check_lottery(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    map_id, event = LOTTERY
+    source = LOTTERY_SOURCE.replace("{map}", str(map_id)).replace("{event}", str(event))
+    read = eval_json(session, source)
+    result.expect(
+        read["first"] == [False, LOTTERY_SCRIPTS, [["C", 0]], None],
+        f"the first coupon always gives a prize and then turns self switch C on: {read['first']}",
+    )
+    for name in ("again", "same_day"):
+        result.expect(
+            read[name] == [False, [], [], LOTTERY_OVER],
+            f"with the prize given, {name}: only says {read[name][3]}",
+        )
+    for name in ("before", "next_day", "pending", "unmarked"):
+        result.expect(read[name] is True, f"{name}: Z's own list is kept: {read[name]}")
+
+
 ESCAPES_CAVE = (27, 28)
 ESCAPES_KEPT = (28, 433)
 ESCAPES_SHUT = (314, 476)
@@ -33342,6 +33401,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "closed": check_closed,
     "gym-doors": check_gym_doors,
     "cafes": check_cafes,
+    "lottery": check_lottery,
     "escapes": check_escapes,
     "scripted-fights": check_scripted_fights,
     "fossils": check_fossils,

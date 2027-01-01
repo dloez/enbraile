@@ -1,7 +1,7 @@
 import type { DoneRule, ItemSpot, MapService, MapSpotKind, SpotAsks, SpotBattle } from "../../shared/map-items.js";
 import { Z_CLOSED, Z_HIDDEN, Z_SHUT, Z_SHUT_MAPS, type ZPlace } from "../../shared/z-closed.js";
 import { Z_LEGENDARIES } from "../../shared/z-legendaries.js";
-import { Z_DONE, Z_QUESTS, type ZQuest } from "../../shared/z-quests.js";
+import { Z_DONE, Z_PORTALS, Z_QUESTS, type ZQuest } from "../../shared/z-quests.js";
 import { isPlace, Z_EXTRAS } from "../../shared/z-fixed.js";
 import { Z_STORY, type ZScene } from "../../shared/z-story.js";
 import { isInt, RubyObject } from "./export/marshal.js";
@@ -16,7 +16,7 @@ type Condition = { self: string | null; switches: number[]; variable: { id: numb
 
 export type Change = { at: number; self?: string; selfOff?: string; switchOn?: number; switchOff?: number; variable?: number; set?: number; add?: boolean };
 
-export type RuleSource = "page" | "self" | "switch" | "variable" | "none";
+export type RuleSource = "page" | "self" | "switch" | "variable" | "visited" | "none";
 
 export type ObjectSpot = Omit<ItemSpot, "x" | "y" | "event"> & { source: RuleSource; openedBy: Opens[]; gone: Opens[] };
 
@@ -395,6 +395,8 @@ export function objectOfEvent(pages: Page[], map: number, event: number): Object
   if (scene) return storySpot(pages, scene);
   const quest = Z_QUESTS.find((one) => one.map === map && one.event === event);
   if (quest) return questSpot(pages, quest);
+  const portal = Z_PORTALS.find((one) => one.map === map && one.event === event);
+  if (portal) return pages[0] ? { kind: "portal", label: portal.label, asks: portal.asks, done: { visited: portal.to }, source: "visited", openedBy: [opensOf(pages[0])], gone: [] } : null;
   const held = found(pages);
   if (!held) return null;
   const known = Z_DONE.find((one) => one.map === map && one.events.includes(event));
@@ -427,6 +429,7 @@ export function opensOf(page: Page): Opens {
 
 function makesDone(page: Page, done: DoneRule, map: number, event: number): boolean {
   const changes = changesIn(page.commands, map, event);
+  if ("visited" in done) return false;
   if ("self" in done) return changes.some((change) => change.self === done.self);
   if ("switch" in done) return changes.some((change) => change.switchOn === done.switch);
   return changes.some((change) => change.variable === done.variable);

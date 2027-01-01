@@ -4,6 +4,14 @@ export type PackageChanges = { version: number; date: string; changes: Record<La
 
 export const Z_CHANGELOG: readonly PackageChanges[] = [
   {
+    version: 25,
+    date: "2027-01-01",
+    changes: {
+      en: ["The coupon draw of Ciudad Luminalia - Oeste always gives you a prize, a random item, and only once. Your Pokémon's IDs no longer matter."],
+      es: ["El sorteo de cupones de Ciudad Luminalia - Oeste siempre te da un premio, un objeto aleatorio, y solo una vez. Ya no importa el ID de tus Pokémon."],
+    },
+  },
+  {
     version: 24,
     date: "2027-01-01",
     changes: {

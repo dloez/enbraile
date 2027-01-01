@@ -43,6 +43,17 @@ module ZShops
   CAFE_GIVES = /pbReceiveItem\(:CREPE\)/
   CAFE_SOLD = "Ya te llevaste tu crêpe. Solo vendemos una por cliente."
   CAFE_SWITCH = "A"
+  LOTTERY = [162, 18]
+  LOTTERY_SWITCH = "C"
+  LOTTERY_PENDING = "B"
+  LOTTERY_DRAW = "pbSetLotteryNumber(1)"
+  LOTTERY_GIVES = "Kernel.pbReceiveItem(PBItems::ULTRABALL)"
+  LOTTERY_OFFER = "¿Quieres participar en nuestro sorteo? Solo hay un cupón por persona, ¡y siempre tiene premio!"
+  LOTTERY_ASK = "¿Quieres revisar tu cupón? Es gratis."
+  LOTTERY_NUMBER = "El número del cupón es \\v[1]."
+  LOTTERY_WON = "¡Felicidades! ¡Has ganado un premio!"
+  LOTTERY_LATER = "Oh, ya veo.\nPor favor, vuelve a visitarnos."
+  LOTTERY_OVER = "Ya recogiste el premio de tu cupón. Solo hay uno por persona."
   SET_SELF_SWITCH = 123
   TURN_ON = 0
   GATE_MAP = 136
@@ -370,6 +381,38 @@ module ZShops
     sold
   end
 
+  def self.lottery_on?(letter)
+    $game_self_switches[[LOTTERY[0], LOTTERY[1], letter]] == true
+  end
+
+  def self.lottery?(event_id, list)
+    LOTTERY == [map_id, event_id] && list[0] && list[0].code == SHOW_TEXT &&
+      !lottery_on?(LOTTERY_PENDING)
+  end
+
+  def self.lottery_list(list)
+    if lottery_on?(LOTTERY_SWITCH)
+      ZPackage.log("lottery over: its prize was given")
+      return [command(SHOW_TEXT, 0, [_INTL(LOTTERY_OVER)]), command(BLANK, 0, [])]
+    end
+    return list unless list.any? { |entry| entry.code == SCRIPT && entry.parameters[0].to_s == LOTTERY_DRAW }
+    [command(SHOW_TEXT, 0, [_INTL(LOTTERY_OFFER)]),
+     command(SHOW_TEXT, 0, [_INTL(LOTTERY_ASK)]),
+     command(SHOW_CHOICES, 0, [["Sí", "No"], 2]),
+     command(WHEN, 0, [0, "Sí"]),
+     command(SCRIPT, 1, [LOTTERY_DRAW]),
+     command(SHOW_TEXT, 1, [_INTL(LOTTERY_NUMBER)]),
+     command(SHOW_TEXT, 1, [_INTL(LOTTERY_WON)]),
+     command(SCRIPT, 1, [LOTTERY_GIVES]),
+     command(SET_SELF_SWITCH, 1, [LOTTERY_SWITCH, TURN_ON]),
+     command(BLANK, 1, []),
+     command(WHEN, 0, [1, "No"]),
+     command(SHOW_TEXT, 1, [_INTL(LOTTERY_LATER)]),
+     command(BLANK, 1, []),
+     command(BRANCH_END, 0, []),
+     command(BLANK, 0, [])]
+  end
+
   def self.gate_rock?(event_id, list)
     map_id == GATE_MAP && event_id == GATE_EVENT &&
       list.any? { |entry| entry.code == CONDITION && entry.parameters[1].to_s =~ GATE_USES }
@@ -434,6 +477,8 @@ module ZShops
       league_list(list)
     elsif cafe?(event_id)
       cafe_list(list, event_id)
+    elsif lottery?(event_id, list)
+      lottery_list(list)
     elsif gate_rock?(event_id, list)
       gate_list(list)
     elsif (recipe = spot_recipe(list))

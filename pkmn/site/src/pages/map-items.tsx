@@ -1,7 +1,7 @@
 import { Dex } from "@pkmn/dex";
 import { z } from "zod";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, CircleDot, Coins, KeyRound, Lock, SlidersHorizontal, Crown, DoorClosed, Eye, Flag, Gift, type LucideIcon, PawPrint, Puzzle, ScrollText, ShoppingBag, Skull, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
+import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, CircleDot, Coins, KeyRound, Lock, Orbit, SlidersHorizontal, Crown, DoorClosed, Eye, Flag, Gift, type LucideIcon, PawPrint, Puzzle, ScrollText, ShoppingBag, Skull, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fieldClass, Segmented } from "@/components/controls";
 import { toolPage } from "@/components/page";
@@ -113,6 +113,7 @@ const t = messages({
       money: "Money",
       questItem: "Mission item",
       door: "Sealed door",
+      portal: "Portal",
       riddle: "Riddles",
       encounter: "Fixed Pokémon",
       nest: "Alpha nest",
@@ -202,6 +203,7 @@ const t = messages({
       money: "Dinero",
       questItem: "Objeto de misión",
       door: "Puerta sellada",
+      portal: "Portal",
       riddle: "Acertijos",
       encounter: "Pokémon fijo",
       nest: "Nido Alfa",
@@ -283,6 +285,7 @@ const KIND_DOT: Record<MapSpotKind, string> = {
   money: "bg-spot-money",
   questItem: "bg-spot-mission",
   door: "bg-spot-recipe",
+  portal: "bg-spot-recipe",
   riddle: "bg-spot-mission",
   encounter: "bg-spot-gift",
   nest: "bg-spot-nest",
@@ -305,6 +308,7 @@ const KIND_ICON: Partial<Record<MapSpotKind, LucideIcon>> = {
   money: Coins,
   questItem: KeyRound,
   door: DoorClosed,
+  portal: Orbit,
   riddle: Puzzle,
   encounter: CircleDot,
   nest: Crown,
@@ -403,7 +407,7 @@ function asksOf(spot: PageSpot): string[] {
   if (!asks) return [];
   const out: string[] = [];
   const species = (asks.species ?? []).map(speciesName);
-  if (spot.kind === "mission" || spot.kind === "door") {
+  if (spot.kind === "mission" || spot.kind === "door" || spot.kind === "portal") {
     if (asks.items?.length) out.push(t.bring(listOf(asks.items.map((held) => (held.count > 1 ? `${itemName(held)} ×${held.count}` : itemName(held))))));
     if (asks.caught) out.push(t.catchCount(asks.caught));
     if (asks.types?.length) out.push(t.showType(listOf(asks.types.map((type) => typeLabel(typeName(type))))));
