@@ -2,6 +2,7 @@ import type { DoneRule, ItemSpot, MapService, MapSpotKind, SpotAsks, SpotBattle 
 import { Z_CLOSED, Z_HIDDEN, Z_SHUT, Z_SHUT_MAPS, type ZPlace } from "../../shared/z-closed.js";
 import { Z_LEGENDARIES } from "../../shared/z-legendaries.js";
 import { Z_QUESTS, type ZQuest } from "../../shared/z-quests.js";
+import { isPlace, Z_EXTRAS } from "../../shared/z-fixed.js";
 import { Z_STORY, type ZScene } from "../../shared/z-story.js";
 import { isInt, RubyObject } from "./export/marshal.js";
 
@@ -367,10 +368,10 @@ function questGone(pages: Page[]): Opens[] {
 function questSpot(pages: Page[], quest: ZQuest): ObjectSpot | null {
   const first = pages[0];
   if (!first) return null;
-  const state = { done: quest.done, source: "switch" as const, openedBy: [opensOf(first)], gone: questGone(pages) };
+  const state = { done: quest.done, source: "switch" as const, openedBy: [quest.after ?? opensOf(first)], gone: questGone(pages) };
   const held = found(pages);
   if (held?.battles) return { kind: held.kind, ...(held.label ? { label: held.label } : {}), battles: held.battles, ...state };
-  const label = speakerOf(first) ?? pages.map(speakerOf).find((name) => name !== undefined);
+  const label = quest.label ?? speakerOf(first) ?? pages.map(speakerOf).find((name) => name !== undefined);
   const items = itemsAsked(pages.flatMap((page) => page.scripts.map((script) => script.text)).join("\n"));
   const asks = quest.asks ?? (items.length ? { items } : undefined);
   return { kind: "mission", ...(label ? { label } : {}), ...(asks ? { asks } : {}), ...state };
@@ -400,7 +401,7 @@ export function objectOfEvent(pages: Page[], map: number, event: number): Object
     ...(label ? { label } : {}),
     ...(held.asks ? { asks: held.asks } : {}),
     ...(held.service ? { service: held.service } : {}),
-    ...(held.free ? { free: true } : {}),
+    ...(held.free || (held.kind === "encounter" && isPlace(Z_EXTRAS, map, event)) ? { free: true } : {}),
     ...(held.battles ? { battles: held.battles } : {}),
     done: rule.done,
     source: rule.source,

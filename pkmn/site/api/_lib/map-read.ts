@@ -1,4 +1,5 @@
 import { type DoneRule, type ItemMap, type ItemSpot, isItemKind, type MapItemKind, spotKey } from "../../shared/map-items.js";
+import { isPlace, Z_BARRED, Z_EXTRAS } from "../../shared/z-fixed.js";
 import { Z_LEGENDARIES } from "../../shared/z-legendaries.js";
 import { isHash, isInt, MarshalReader, RubyObject, RubySymbol } from "./export/marshal.js";
 import { type ArtSource, artSourceOf } from "./map-art.js";
@@ -82,7 +83,7 @@ function wildBattleIn(map: RubyObject, id: number, objects: boolean): boolean {
     if (objects && own !== null && zShut(pagesOf(event, id, own), id, own)) continue;
     for (const entry of pages) {
       const page = objectOf(entry);
-      if (page && commands(page).some((command) => (command.code === SCRIPT || command.code === SCRIPT_MORE) && usesMap(command.text, objects))) return true;
+      if (page && !(objects && (isPlace(Z_EXTRAS, id, own) || isPlace(Z_BARRED, id, own))) && commands(page).some((command) => (command.code === SCRIPT || command.code === SCRIPT_MORE) && usesMap(command.text, objects))) return true;
     }
   }
   return false;

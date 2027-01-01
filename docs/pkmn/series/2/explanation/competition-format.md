@@ -194,3 +194,4 @@ All settled at the group's meeting of 2026-12-10 or by the owner's answers the s
 
 - **What a total wipe leads to,** left for the group to decide if it happens.
 - The package's other figures and every rule checked in the running game ([Series 2 tasks](../../../../work-in-progress/series-2/tasks.md)).
+- **A Pokémon fought once at a set place is an extra capture, as a fixed legendary is, and the rattatas of Restaurante Le Chonk can never be caught.** **Why:** the rattatas, part of a mission, used up the restaurant's capture, and the ball was then refused at the Pokémon of its side room. _(owner, 2027-01-01; the list of places proposed by Claude and agreed by the owner)_

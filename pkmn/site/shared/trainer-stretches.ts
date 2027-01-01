@@ -743,6 +743,7 @@ export const MAPS_BY_STRETCH: Readonly<Record<number, readonly number[]>> = {
 export const OPENS_BY_STRETCH: Readonly<Record<number, readonly number[]>> = {
   2: [35, 36, 37, 38],
   4: [83, 116, 121, 128],
+  6: [157, 401],
   9: [335, 336, 337],
 };
 

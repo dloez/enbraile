@@ -1776,6 +1776,10 @@ POSTGAME_FLY = {
     "Pueblo Cromlech": (480, [480, 1, 1], [480, 1, 1], [422, 19, 67]),
     "Pueblo Lienzo": (3, [3, 1, 1], [3, 1, 1], [504, 34, 14]),
 }
+SITE_FIXED = Path(__file__).resolve().parents[5] / "site" / "shared" / "z-fixed.ts"
+CAPTURES_UNCATCHABLE = (
+    "¡No puedes atrapar a este Pokémon! Este combate no gasta la captura del lugar."
+)
 SITE_DRAWS = Path(__file__).resolve().parents[5] / "site" / "shared" / "z-draws.ts"
 DRAWS_FILE = "z-draws.json"
 SITE_CLOSED = Path(__file__).resolve().parents[5] / "site" / "shared" / "z-closed.ts"
@@ -18179,11 +18183,13 @@ battle_for = lambda do |foe, trainer|
 end
 decision = 0
 caught = nil
+during = nil
 kernel = class << Kernel; self; end
 captures = class << ZCaptures; self; end
 captures.send(:alias_method, :z_check_map_id, :map_id)
 PokeBattle_Battle.send(:alias_method, :z_check_start_battle, :z_captures_start_battle)
 PokeBattle_Battle.send(:define_method, :z_captures_start_battle) do |*args|
+  during.call(self) if during
   if decision == 4
     $Trainer.setOwned(caught.species)
     BallHandlers.onCatch(getConst(PBItems, :POKEBALL), self, caught)
@@ -18371,6 +18377,55 @@ begin
     $PokemonGlobal.z_captures_started = true
   end
   r["early"] = early
+  drawn = class << ZDraw; self; end
+  drawn.send(:alias_method, :z_check_event_id, :event_id)
+  places_rows = []
+  begin
+    at_place = lambda do |map, event, used, ending|
+      captures.send(:define_method, :map_id) { map }
+      drawn.send(:define_method, :event_id) { event }
+      here = ZCaptures.places[map]
+      used ? $PokemonGlobal.z_encounters[here] = getConst(PBSpecies, {plain}) : $PokemonGlobal.z_encounters.delete(here)
+      running = true
+      begin
+        foe = send(:pbGenerateWildPokemon, getConst(PBSpecies, {plain}), 30)
+      ensure
+        running = false
+      end
+      decision = ending
+      caught = foe
+      allowed = nil
+      said.clear
+      during = lambda do |made|
+        made.battlers[0].pbInitialize(mine, 0, false)
+        made.battlers[1].pbInitialize(foe, 0, false)
+        allowed = ItemHandlers.triggerBattleUseOnBattler(getConst(PBItems, :POKEBALL), made.battlers[0], made)
+      end
+      owned = $Trainer.owned.clone
+      begin
+        battle_for.call(foe, false).pbStartBattle(false)
+      ensure
+        during = nil
+        $Trainer.owned = owned
+      end
+      [map, event, used, ending, allowed, $PokemonGlobal.z_encounters.has_key?(here), said.dup]
+    end
+    {"extras" => ZCaptures::EXTRAS, "barred" => ZCaptures::BARRED}.each_pair do |kind, table|
+      table.keys.sort.each do |map|
+        table[map].each do |event|
+          places_rows.push([kind] + at_place.call(map, event, false, 4))
+          places_rows.push([kind] + at_place.call(map, event, false, 3))
+          places_rows.push([kind] + at_place.call(map, event, true, 3))
+        end
+      end
+    end
+    places_rows.push(["other"] + at_place.call(28, 22, false, 3))
+    places_rows.push(["other"] + at_place.call(28, 22, true, 3))
+  ensure
+    drawn.send(:alias_method, :event_id, :z_check_event_id)
+    captures.send(:alias_method, :map_id, :z_check_map_id)
+  end
+  r["places"] = places_rows
   partner_before = $PokemonGlobal.partner
   beside = []
   leaving = false
@@ -18815,6 +18870,33 @@ def check_capture_calls(session: Session, result: CheckResult, legendaries: set[
     )
 
 
+def check_capture_places(result: CheckResult, rows: list[list[Any]]) -> None:
+    site = {}
+    for name, value in re.findall(
+        r"^export const (Z_\w+)[^=]* = (.+);$", SITE_FIXED.read_text("utf-8"), re.MULTILINE
+    ):
+        site[name] = sorted(json.loads(value))
+    game = {
+        kind: sorted({(row[1], row[2]) for row in rows if row[0] == kind})
+        for kind in ("extras", "barred")
+    }
+    result.expect(
+        [[list(place) for place in game[kind]] for kind in ("extras", "barred")]
+        == [site.get("Z_EXTRAS"), site.get("Z_BARRED")],
+        f"the site's places ({SITE_FIXED.name}) are the package's: {game}",
+    )
+    for kind, map_id, event, used, ending, allowed, after, said in rows:
+        where = f"{map_id}/{event}, {'used' if used else 'unused'} map, "
+        where += "caught" if ending == 4 else "fled"
+        if kind == "extras":
+            right = allowed and after == used and not said
+        elif kind == "barred":
+            right = not allowed and after == used and said == [CAPTURES_UNCATCHABLE]
+        else:
+            right = allowed is not used and after
+        result.expect(right, f"{kind} {where}: ball {allowed}, map used after {after}, said {said}")
+
+
 def check_captures(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, CAPTURES_LINE))
     result.expect(count == 1, f"{count} '{CAPTURES_LINE}' log lines")
@@ -18832,6 +18914,7 @@ def check_captures(session: Session, result: CheckResult) -> None:
         read["start"] is False,
         f"a Poké Ball stored off Olivier's event starts nothing: started {read['start']}",
     )
+    check_capture_places(result, read["places"])
     expected_fights = {
         "plain before the challenge, fled": ("counts", False),
         "shiny, fled": ("shiny", False),

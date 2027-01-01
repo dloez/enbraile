@@ -1,6 +1,6 @@
-import type { DoneRule, SpotAsks } from "./map-items.js";
+import type { DoneRule, SpotAsks, SpotCondition } from "./map-items.js";
 
-export type ZQuest = { map: number; event: number; done: DoneRule; asks?: SpotAsks };
+export type ZQuest = { map: number; event: number; done: DoneRule; asks?: SpotAsks; after?: SpotCondition; label?: string };
 
 export const Z_QUESTS: readonly ZQuest[] = [
   { map: 49, event: 4, done: { switch: 126 } },
@@ -8,6 +8,7 @@ export const Z_QUESTS: readonly ZQuest[] = [
   { map: 98, event: 17, done: { switch: 271 } },
   { map: 100, event: 28, done: { switch: 237 } },
   { map: 116, event: 6, done: { switch: 263 } },
+  { map: 118, event: 16, label: "Campana", after: { switches: [271], variable: null }, done: { switch: 272 } },
   { map: 150, event: 9, done: { switch: 328 }, asks: { items: [{ id: "LEMONADE", name: "LEMONADE", count: 1 }] } },
   { map: 153, event: 5, done: { switch: 341 } },
   { map: 233, event: 47, done: { switch: 589 } },

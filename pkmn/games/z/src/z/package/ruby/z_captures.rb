@@ -10,13 +10,18 @@ module ZCaptures
   ENDED_SUBMITTED = "Ya has enviado tu PC para el torneo y no puedes atrapar más Pokémon: en él lucharán los que ya tienes. Aún puedes abrir huevos y evolucionar."
   EARLY = "¡Tu desafío aún no ha comenzado! No puedes atrapar Pokémon hasta que Olivier te dé tus primeras Poké Balls."
   ACCOMPANIED = "¡No puedes atrapar Pokémon con otro Entrenador a tu lado! Este encuentro no gasta la captura del lugar."
+  UNCATCHABLE = "¡No puedes atrapar a este Pokémon! Este combate no gasta la captura del lugar."
+  EXTRAS = { 6 => [6], 41 => [23], 116 => [23], 156 => [45], 244 => [7], 360 => [50, 51, 52] }
+  BARRED = { 116 => [29, 30] }
   COUNTS = "counts"
   SHINY = "shiny"
   DUPLICATE = "duplicate"
   LEGENDARY = "fixed legendary"
+  EXTRA = "fixed encounter"
 
   @legendaries = {}
   @fixed = []
+  @barred = []
   @places = nil
 
   def self.legendaries
@@ -29,7 +34,8 @@ module ZCaptures
       @legendaries[species] = true if species
     end
     install_hooks
-    ZPackage.log("captures ready: #{@legendaries.size} legendary species free as fixed encounters")
+    ZPackage.log("captures ready: #{@legendaries.size} legendary species free as fixed encounters, " \
+                 "#{EXTRAS.values.flatten.size} more places free and #{BARRED.values.flatten.size} never caught")
   end
 
   def self.on?
@@ -95,12 +101,28 @@ module ZCaptures
   def self.generated(pokemon, species)
     return unless pokemon.is_a?(PokeBattle_Pokemon)
     original = ZDraw.species_id(species)
-    fixed = pbMapInterpreterRunning? && ZDraw.on? && @legendaries[original] == true
-    @fixed.push(pokemon) if fixed
+    return unless pbMapInterpreterRunning? && ZDraw.on?
+    if event_in?(BARRED)
+      pokemon.shinyflag = false
+      @barred.push(pokemon)
+    elsif @legendaries[original] == true
+      @fixed.push([pokemon, LEGENDARY])
+    elsif event_in?(EXTRAS)
+      @fixed.push([pokemon, EXTRA])
+    end
   end
 
-  def self.fixed_legendary?(pokemon)
-    @fixed.any? { |made| made.equal?(pokemon) }
+  def self.event_in?(places)
+    (places[map_id] || []).include?(ZDraw.event_id)
+  end
+
+  def self.fixed_kind(pokemon)
+    made = @fixed.find { |one, _kind| one.equal?(pokemon) }
+    made && made[1]
+  end
+
+  def self.barred?(pokemon)
+    @barred.any? { |made| made.equal?(pokemon) }
   end
 
   def self.family(species)
@@ -129,7 +151,8 @@ module ZCaptures
 
   def self.kind(pokemon)
     return SHINY if pokemon.isShiny?
-    return LEGENDARY if fixed_legendary?(pokemon)
+    fixed = fixed_kind(pokemon)
+    return fixed if fixed
     return DUPLICATE if family_owned?(pokemon.species)
     COUNTS
   end
@@ -146,13 +169,18 @@ module ZCaptures
     on? && battle.z_captures_accompanied == true && !battle.opponent && !$game_switches[NO_BALLS]
   end
 
+  def self.never_caught?(battle)
+    on? && battle.z_captures_barred == true && !battle.opponent && !$game_switches[NO_BALLS]
+  end
+
   def self.encounter(battle)
-    return nil if !limited?(battle) || accompanied?(battle)
+    return nil if !limited?(battle) || accompanied?(battle) || never_caught?(battle)
     battle.party2.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| [pokemon, pokemon.species, kind(pokemon)] }
   end
 
   def self.finish(encounter, map, decision, caught)
     @fixed.clear
+    @barred.clear
     return unless encounter && !used?(map)
     seen = encounter.map { |_pokemon, species, kind| "#{species_name(species)} (#{kind})" }.join(", ")
     using = encounter.find { |_pokemon, _species, kind| kind == COUNTS }
@@ -187,6 +215,10 @@ module ZCaptures
       ZPackage.log("ball refused beside a partner on map #{map_id}")
       return ACCOMPANIED
     end
+    if !ended && never_caught?(battle)
+      ZPackage.log("ball refused at a Pokémon never caught, map #{map_id} event #{ZDraw.event_id}")
+      return UNCATCHABLE
+    end
     return nil unless ended || (limited?(battle) && used?)
     pokemon = target(battler).pokemon
     return nil unless pokemon
@@ -194,7 +226,7 @@ module ZCaptures
       ZPackage.log("ball refused after the run at #{species_name(pokemon.species)}")
       return ZSync.submitted? ? ENDED_SUBMITTED : ENDED
     end
-    return nil if pokemon.isShiny? || fixed_legendary?(pokemon)
+    return nil if pokemon.isShiny? || fixed_kind(pokemon)
     ZPackage.log("ball refused on used map #{map_id} at #{species_name(pokemon.species)}")
     REFUSED
   end
@@ -228,6 +260,7 @@ module ZCaptures
       def pbStartBattle(canlose = false)
         map = ZCaptures.map_id
         self.z_captures_accompanied = !$PokemonGlobal.partner.nil?
+        self.z_captures_barred = party2.any? { |pokemon| ZCaptures.barred?(pokemon) }
         encounter = ZCaptures.encounter(self)
         catchable = !ZCaptures.ended?(self)
         decision = z_captures_start_battle(canlose)
@@ -236,7 +269,7 @@ module ZCaptures
         decision
       end
     end
-    PokeBattle_Battle.send(:attr_accessor, :z_captures_caught, :z_captures_accompanied)
+    PokeBattle_Battle.send(:attr_accessor, :z_captures_caught, :z_captures_accompanied, :z_captures_barred)
     class << BallHandlers
       alias_method :z_captures_on_catch, :onCatch
       def onCatch(ball, battle, pokemon)

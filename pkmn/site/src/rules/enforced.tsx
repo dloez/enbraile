@@ -348,7 +348,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           </>
         }
       >
-        <Points items={[t.captures.first, t.captures.kinds, t.captures.free, t.captures.bosses, t.captures.always, t.captures.dupe, t.captures.names, t.captures.partner, t.captures.refused, t.captures.monotype]} />
+        <Points items={[t.captures.first, t.captures.kinds, t.captures.free, t.captures.bosses, t.captures.chonk, t.captures.always, t.captures.dupe, t.captures.names, t.captures.partner, t.captures.refused, t.captures.monotype]} />
         <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.captures.legends}</h4>
         <Points items={[t.captures.legendsAnil, t.captures.legendsOnce, t.captures.legendsRandom, t.captures.legendsBoss]} />
       </Card>

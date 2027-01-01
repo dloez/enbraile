@@ -71,7 +71,8 @@ export const t = messages({
     captures: {
       monotype: "There is no monotype challenge: its activator in Pueblo Lienzo only says it isn't available.",
       first: "From the challenge's start on, only the first wild encounter on each map counts. Caught, fled, won or lost, it uses up the map's capture.",
-      free: "These don't use up the map's capture: gifts, trades, eggs, shinies, the Shedinja a Nincada's evolution adds and the story's fixed legendary encounters.",
+      free: "These don't use up the map's capture: gifts, trades, eggs, shinies, the Shedinja a Nincada's evolution adds, the story's fixed legendary encounters and the Pokémon you fight once at a set place, such as the one in Restaurante Le Chonk's side room.",
+      chonk: "The wild Pokémon that burst into Restaurante Le Chonk can't be caught and don't use up its capture.",
       dupe: "A Pokémon of a family you have already had, even if yours died, only uses up the map's capture if you catch it. If you don't, the next encounter counts.",
       kinds: "Any wild battle counts: in the grass, in the water, fishing or started by the story.",
       names: "Maps that share a name count as one. The name is on the sign you see when you enter. Ruta 25, for example, is eight maps with one capture among them all, though each has its own Pokémon.",
@@ -461,7 +462,8 @@ export const t = messages({
     captures: {
       monotype: "No hay Reto Monotype: su activador de Pueblo Lienzo solo dice que no está disponible.",
       first: "Desde que empieza el desafío, solo cuenta el primer encuentro salvaje de cada mapa. Lo captures, huyas, ganes o pierdas, gasta la captura del mapa.",
-      free: "No gastan la captura del mapa los regalos, los intercambios, los huevos, los shinies, el Shedinja que añade la evolución de un Nincada ni los encuentros legendarios fijos de la historia.",
+      free: "No gastan la captura del mapa los regalos, los intercambios, los huevos, los shinies, el Shedinja que añade la evolución de un Nincada, los encuentros legendarios fijos de la historia ni los Pokémon con los que luchas una sola vez en un sitio fijo, como el de la sala lateral del Restaurante Le Chonk.",
+      chonk: "Los Pokémon salvajes que se cuelan en el Restaurante Le Chonk no se pueden atrapar ni gastan su captura.",
       dupe: "Un Pokémon de una familia que ya has tenido, aunque el tuyo haya muerto, solo gasta la captura del mapa si lo capturas. Si no, cuenta el siguiente encuentro.",
       kinds: "Cuenta cualquier combate salvaje: en la hierba, en el agua, pescando o porque lo pide la historia.",
       names: "Los mapas que se llaman igual cuentan como uno. El nombre sale en el cartel al entrar. La Ruta 25, por ejemplo, son ocho mapas con una sola captura entre todos, aunque cada uno tiene sus propios Pokémon.",

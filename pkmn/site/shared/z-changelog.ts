@@ -4,6 +4,20 @@ export type PackageChanges = { version: number; date: string; changes: Record<La
 
 export const Z_CHANGELOG: readonly PackageChanges[] = [
   {
+    version: 22,
+    date: "2027-01-01",
+    changes: {
+      en: [
+        "Pokémon you fight once at a fixed spot, such as the one in Restaurante Le Chonk's side room, are extra captures: they never use up the map's, and you can catch them even if it is used up.",
+        "The wild Pokémon that burst into Restaurante Le Chonk can't be caught and don't use up its capture.",
+      ],
+      es: [
+        "Los Pokémon con los que luchas una sola vez en un sitio fijo, como el de la sala lateral del Restaurante Le Chonk, son capturas extra: no gastan la del mapa y puedes atraparlos aunque ya esté gastada.",
+        "Los Pokémon salvajes que se cuelan en el Restaurante Le Chonk no se pueden atrapar ni gastan su captura.",
+      ],
+    },
+  },
+  {
     version: 21,
     date: "2027-01-01",
     changes: {
