@@ -30,6 +30,7 @@ const TEXT = 101;
 const SWITCHES = 121;
 const VARIABLES = 122;
 const SELF_SWITCH = 123;
+const CHANGE_MONEY = 125;
 const CHANGE_ITEMS = 126;
 const SHOP = 302;
 const CALL_COMMON = 117;
@@ -50,7 +51,7 @@ const ADD_POKEMON = /\bpb(?:AddPokemon|AddToParty)(?:Silent)?\(/;
 const PARTY_SPECIES = /\$Trainer\.(?:pokemonParty|party)\[\d\]\.species\s*==\s*PBSpecies::(\w+)/g;
 const HAS_TYPE = /\bpbHasType\?\(\s*(?:PBTypes::|:)(\w+)\s*\)/g;
 const FORM_CHANGE = /\.form\s*=/;
-const UNNAMED: ReadonlySet<MapSpotKind> = new Set(["trainer", "questItem", "door", "encounter", "boss"]);
+const UNNAMED: ReadonlySet<MapSpotKind> = new Set(["trainer", "questItem", "door", "encounter", "boss", "money"]);
 const HARVEST = /^(?:golperoca|arbolito)$/;
 const WILD_BATTLE = /\bpbWildBattle\(\s*(?:PBSpecies::|:)(\w+)/;
 const Z_BOSS = "AURETOSK";
@@ -200,7 +201,7 @@ function distinct<T>(values: T[], key: (value: T) => string): T[] {
   return [...new Map(values.map((value) => [key(value), value])).values()];
 }
 
-type Found = { kind: MapSpotKind; pageAt: number; at: number; repeatable?: boolean; label?: string; asks?: SpotAsks; service?: MapService; free?: boolean; battles?: SpotBattle[]; rewardAt?: number; opensFrom?: number };
+type Found = { kind: MapSpotKind; pageAt: number; at: number; repeatable?: boolean; label?: string; asks?: SpotAsks; service?: MapService; free?: boolean; amount?: number; battles?: SpotBattle[]; rewardAt?: number; opensFrom?: number };
 
 function firstScript(pages: Page[], pattern: RegExp): { pageAt: number; at: number } | null {
   for (const [pageAt, page] of pages.entries()) {
@@ -283,6 +284,12 @@ function questItemOf(pages: Page[]): Found | null {
   return page.trigger === ACTION && !HARVEST.test(page.sprite) ? { kind: "questItem", ...item } : null;
 }
 
+function moneyOf(pages: Page[]): Found | null {
+  if (pages.some((page) => page.sprite !== "") || pages[0]?.trigger !== ACTION) return null;
+  const gain = firstCommand(pages, ({ code, params }) => code === CHANGE_MONEY && params[0] === 0 && params[1] === 0 && isInt(params[2]) && params[2] > 0);
+  return gain ? { kind: "money", ...gain, amount: pages[gain.pageAt]!.commands[gain.at]!.params[2] as number } : null;
+}
+
 function doorOf(pages: Page[], all: string): Found | null {
   const opened = firstScript(pages, SEALED_DOOR);
   return opened && pages.every((page) => page.sprite === "") ? { kind: "door", ...opened, asks: { items: itemsAsked(all) } } : null;
@@ -353,7 +360,7 @@ function found(pages: Page[]): Found | null {
   if (board) return { kind: "service", ...board, service: "missions", repeatable: true };
   const candies = firstScript(pages, CANDIES);
   if (candies) return { kind: "service", ...candies, service: "candies", repeatable: true };
-  return encounterOf(pages) ?? questItemOf(pages) ?? residentOf(pages, all) ?? doorOf(pages, all);
+  return encounterOf(pages) ?? questItemOf(pages) ?? residentOf(pages, all) ?? doorOf(pages, all) ?? moneyOf(pages);
 }
 
 function questGone(pages: Page[]): Opens[] {
@@ -405,6 +412,7 @@ export function objectOfEvent(pages: Page[], map: number, event: number): Object
     ...(held.asks ? { asks: held.asks } : {}),
     ...(held.service ? { service: held.service } : {}),
     ...(held.free || (held.kind === "encounter" && isPlace(Z_EXTRAS, map, event)) ? { free: true } : {}),
+    ...(held.amount ? { amount: held.amount } : {}),
     ...(held.battles ? { battles: held.battles } : {}),
     done: rule.done,
     source: rule.source,

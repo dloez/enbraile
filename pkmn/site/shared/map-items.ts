@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const MAP_ITEM_KINDS = ["ball", "tm", "stone", "hidden", "berries"] as const;
 
-export const MAP_OBJECT_KINDS = ["story", "trainer", "prodigy", "trade", "mission", "giftPokemon", "giftItem", "recipe", "materials", "questItem", "door", "riddle", "encounter", "nest", "boss", "mart", "service"] as const;
+export const MAP_OBJECT_KINDS = ["story", "trainer", "prodigy", "trade", "mission", "giftPokemon", "giftItem", "recipe", "materials", "money", "questItem", "door", "riddle", "encounter", "nest", "boss", "mart", "service"] as const;
 
 export const MAP_SPOT_KINDS = [...MAP_ITEM_KINDS, ...MAP_OBJECT_KINDS] as const;
 
@@ -41,6 +41,7 @@ const spotFields = {
   asks: spotAsks.optional(),
   service: z.enum(MAP_SERVICES).optional(),
   free: z.boolean().optional(),
+  amount: z.int().positive().optional(),
 };
 
 export const itemSpot = z.object({

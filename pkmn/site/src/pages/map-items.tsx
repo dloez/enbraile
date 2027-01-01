@@ -1,7 +1,7 @@
 import { Dex } from "@pkmn/dex";
 import { z } from "zod";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, CircleDot, KeyRound, Lock, SlidersHorizontal, Crown, DoorClosed, Eye, Flag, Gift, type LucideIcon, PawPrint, Puzzle, ScrollText, ShoppingBag, Skull, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
+import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, CircleDot, Coins, KeyRound, Lock, SlidersHorizontal, Crown, DoorClosed, Eye, Flag, Gift, type LucideIcon, PawPrint, Puzzle, ScrollText, ShoppingBag, Skull, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fieldClass, Segmented } from "@/components/controls";
 import { toolPage } from "@/components/page";
@@ -11,7 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api, apiUrl } from "@/lib/api";
 import { followStream } from "@/lib/live";
-import { syncedAgo } from "@/lib/records";
+import { money, syncedAgo } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { typeLabel } from "../../shared/dex-text";
 import { lang, locale, messages } from "../../shared/i18n";
@@ -110,6 +110,7 @@ const t = messages({
       giftItem: "Gift item",
       recipe: "Recipe page",
       materials: "Materials",
+      money: "Money",
       questItem: "Mission item",
       door: "Sealed door",
       riddle: "Riddles",
@@ -198,6 +199,7 @@ const t = messages({
       giftItem: "Regalo",
       recipe: "Página de Alquimia",
       materials: "Materiales",
+      money: "Dinero",
       questItem: "Objeto de misión",
       door: "Puerta sellada",
       riddle: "Acertijos",
@@ -278,6 +280,7 @@ const KIND_DOT: Record<MapSpotKind, string> = {
   giftItem: "bg-spot-gift",
   recipe: "bg-spot-recipe",
   materials: "bg-spot-materials",
+  money: "bg-spot-money",
   questItem: "bg-spot-mission",
   door: "bg-spot-recipe",
   riddle: "bg-spot-mission",
@@ -299,6 +302,7 @@ const KIND_ICON: Partial<Record<MapSpotKind, LucideIcon>> = {
   giftItem: Gift,
   recipe: ScrollText,
   materials: Sparkle,
+  money: Coins,
   questItem: KeyRound,
   door: DoorClosed,
   riddle: Puzzle,
@@ -394,6 +398,7 @@ function kindName(spot: PageSpot): string {
 function asksOf(spot: PageSpot): string[] {
   if (spot.kind === "encounter") return [spot.free ? t.freeCatch : t.usesCatch];
   if (spot.kind === "riddle") return [t.riddleSteps];
+  if (spot.amount) return [money(spot.amount)];
   const asks = spot.asks;
   if (!asks) return [];
   const out: string[] = [];
@@ -754,7 +759,7 @@ function MapView({
             key={pin.key}
             type="button"
             data-pin=""
-            aria-label={[kindName(pin.spot), pin.spot.label, t.at(pin.x, pin.y), stateText(stateOf(pin))].filter(Boolean).join(" · ")}
+            aria-label={[kindName(pin.spot), pin.spot.label, pin.spot.amount && money(pin.spot.amount), t.at(pin.x, pin.y), stateText(stateOf(pin))].filter(Boolean).join(" · ")}
             aria-pressed={picked === pin.key}
             onClick={() => onPick(pin.key)}
             className={cn(
