@@ -1,7 +1,7 @@
 import type { DoneRule, ItemSpot, MapService, MapSpotKind, SpotAsks, SpotBattle } from "../../shared/map-items.js";
 import { Z_CLOSED, Z_HIDDEN, Z_SHUT, Z_SHUT_MAPS, type ZPlace } from "../../shared/z-closed.js";
 import { Z_LEGENDARIES } from "../../shared/z-legendaries.js";
-import { Z_QUESTS, type ZQuest } from "../../shared/z-quests.js";
+import { Z_DONE, Z_QUESTS, type ZQuest } from "../../shared/z-quests.js";
 import { isPlace, Z_EXTRAS } from "../../shared/z-fixed.js";
 import { Z_STORY, type ZScene } from "../../shared/z-story.js";
 import { isInt, RubyObject } from "./export/marshal.js";
@@ -390,11 +390,14 @@ export function objectOfEvent(pages: Page[], map: number, event: number): Object
   if (quest) return questSpot(pages, quest);
   const held = found(pages);
   if (!held) return null;
-  const rule = held.repeatable
-    ? { done: null, source: "none" as const }
-    : held.rewardAt !== undefined
-      ? ruleOf(pages, held.rewardAt, 0, map, event)
-      : ruleOf(pages, held.pageAt, held.at, map, event);
+  const known = Z_DONE.find((one) => one.map === map && one.events.includes(event));
+  const rule = known
+    ? { done: known.done, source: "switch" as const }
+    : held.repeatable
+      ? { done: null, source: "none" as const }
+      : held.rewardAt !== undefined
+        ? ruleOf(pages, held.rewardAt, 0, map, event)
+        : ruleOf(pages, held.pageAt, held.at, map, event);
   const label = held.label ?? (UNNAMED.has(held.kind) ? undefined : speakerOf(pages[held.pageAt]!) ?? (held.rewardAt !== undefined ? speakerOf(pages[held.rewardAt]!) : undefined));
   return {
     kind: held.kind,

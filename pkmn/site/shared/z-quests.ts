@@ -16,3 +16,12 @@ export const Z_QUESTS: readonly ZQuest[] = [
   { map: 331, event: 5, done: { switch: 594 } },
   { map: 378, event: 13, done: { switch: 697 } },
 ];
+
+export type ZDone = { map: number; events: readonly number[]; done: DoneRule };
+
+export const Z_DONE: readonly ZDone[] = [
+  { map: 146, events: [5, 11, 12, 13, 14, 15], done: { switch: 360 } },
+  { map: 381, events: [40], done: { switch: 758 } },
+  { map: 490, events: [2], done: { switch: 814 } },
+  { map: 497, events: [2], done: { switch: 800 } },
+];
