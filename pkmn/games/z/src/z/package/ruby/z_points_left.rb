@@ -65,6 +65,69 @@ module ZPointsLeft
     ["RECLUTAFLARE", "Simone y Philip"] => [:self_switch, 441, 18],
     ["RECLUTAFLARE", "Gustave y Sophia"] => [:self_switch, 441, 20]
   }
+  LAST_CHANCES = [
+    { :in => "el Bosque Ladera", :shut => 89, :at => [[46, 20]], :asks => true, :touch => true, :fights => [
+      ["AZOTHO", "Rubenchu", 0, [[46, 8]]],
+      ["AZOTHA", "Winona", 0, [[46, 10]]],
+      ["AZOTHO", "Teófilo", 0, [[46, 11]]]
+    ] },
+    { :in => "el Hospicio Caduco", :shut => 352, :at => [[148, 13], [148, 29]], :asks => true, :touch => true, :fights => [
+      ["AZOTHA", "Cosette", 0, [[148, 1]]],
+      ["AZOTHA", "Nina", 0, [[148, 2]]]
+    ] },
+    { :in => "el Hospicio Caduco", :shut => 350, :at => [[166, 4]], :asks => true, :touch => true, :fights => [
+      ["AZOTHO", "Sebastien", 0, [[147, 2], [166, 2]]],
+      ["AZOTHA", "Fantine", 0, [[147, 3], [166, 3]]],
+      ["AZOTHO", "Valjean", 0, [[147, 4]]]
+    ] },
+    { :in => "el palacio", :shut => 421, :at => [[208, 8]], :fights => [
+      ["REVOLUCIONARIA", "Foxua", 0, [[191, 27]]],
+      ["AZOTHO", "Félix", 0, [[191, 28]]],
+      ["REVOLUCIONARIO", "Luisvo", 0, [[191, 29]]],
+      ["AZOTHO", "Alvar", 0, [[191, 30]]],
+      ["REVOLUCIONARIO", "Rodry", 0, [[172, 17]]],
+      ["AZOTHA", "Alexandra", 0, [[206, 10]]],
+      ["REVOLUCIONARIO", "Reyson", 0, [[206, 11]]]
+    ] },
+    { :in => "el palacio", :shut => 430, :at => [[217, 14]], :asks => true, :touch => true, :fights => [
+      ["REVOLUCIONARIA", "Pietra", 0, [[214, 57]]],
+      ["REVOLUCIONARIO", "Lechu", 0, [[214, 58]]]
+    ] },
+    { :in => "las rutas 23 y 24", :shut => 759, :at => [[381, 40]], :asks => true, :fights => [
+      ["MONJE", "Gon", 0, [[354, 26]]],
+      ["MONJE", "Macroq", 0, [[354, 27]]],
+      ["MONJE", "Axel", 0, [[373, 27]]],
+      ["MONJES", "Josu y Meer", 0, [[373, 30]]],
+      ["MONJES", "Vicent y Amber", 0, [[376, 24]]],
+      ["MONJA", "Alisson", 0, [[376, 25]]],
+      ["MONJA", "Nyra", 0, [[376, 26]]]
+    ] },
+    { :in => "Kalos", :at => [[486, 6]], :fights => [
+      ["MONJA", "Luisda", 0, [[354, 28]]],
+      ["AZOTHO", "Wulfric", 0, [[414, 8]]],
+      ["AZOTHO", "Rufus", 0, [[414, 9]]],
+      ["AZOTHA", "Lena", 0, [[414, 10]]],
+      ["AZOTHO", "Alvaro", 0, [[421, 13]]],
+      ["AZOTHO", "Rauru", 0, [[421, 14]]],
+      ["AZOTHA", "Melon", 0, [[466, 9]]],
+      ["AZOTHOS", "Simon y Quentin", 0, [[466, 11]]],
+      ["ROSMARINO", "Rosmarino", 0, [[419, 8]]],
+      ["VOLUS", "Volus", 0, []],
+      ["VOLUS", "Volus", 1, []],
+      ["ELITEAZOTHA", "Adrian", 0, [[475, 9]]],
+      ["ELITEAZOTHA", "Sash", 0, [[477, 19]]],
+      ["ELITEAZOTHA", "Notsel", 0, [[477, 20]]]
+    ] }
+  ]
+  SHOW_TEXT = 101
+  SHOW_CHOICES = 102
+  WHEN = 402
+  CHOICES_END = 404
+  EXIT = 115
+  BLANK = 0
+  CHANCE_LEFT = "¡Ojo! En {1} te {2} sin ganar: {3}."
+  CHANCE_LOST = "Si sigues, pierdes la oportunidad y {1}."
+  CHANCE_ASK = "¿Quieres continuar?"
   STARTER_RIVAL = /\A(?:CRISANTO|MELIA)(?:\d|FINAL)\z/
   LEFT = "Fuera de este gimnasio te {1} {2} por conseguir: {3}."
   BOSSES = "{1}, {2} contra minijefes"
@@ -156,6 +219,9 @@ module ZPointsLeft
   end
 
   def self.gone?(type, name)
+    return true if LAST_CHANCES.any? do |chance|
+      chance[:shut] && $game_switches[chance[:shut]] == true && chance[:fights].any? { |kind, named, _party, _places| [kind, named] == [type, name] }
+    end
     kind, id, value = GONE[[type, name]]
     case kind
     when :switch then $game_switches[id] == true
@@ -179,14 +245,69 @@ module ZPointsLeft
     rest == 0 ? whole.to_s : sprintf("%d,%02d", whole, rest).sub(/0\z/, "")
   end
 
+  def self.amount(points)
+    points == 100 ? "1 punto" : "#{figure(points)} puntos"
+  end
+
+  def self.chance_left(chance)
+    chance[:fights].reject do |type, name, party, places|
+      places.any? { |map, event| $game_self_switches[[map, event, "A"]] == true } ||
+        beaten.has_key?(key(type, name, party)) || expired?(type, name, party)
+    end
+  end
+
+  def self.chance_texts(chance)
+    left = chance_left(chance)
+    points = left.size * hundredths("storyTrainer")
+    return [] if points <= 0
+    names = left.map { |_type, name, _party, _places| name }.uniq
+    who = names.size == 1 ? names[0] : "#{names[0..-2].join(', ')} y #{names[-1]}"
+    [_INTL(CHANCE_LEFT, chance[:in], left.size == 1 ? "queda 1 combate" : "quedan #{left.size} combates", who),
+     _INTL(CHANCE_LOST, amount(points))]
+  end
+
+  def self.command(code, indent, parameters)
+    RPG::EventCommand.new(code, indent, parameters)
+  end
+
+  def self.chance_question(chance)
+    back = chance[:touch] ? ZNuzlocke.step_back.each { |step| step.indent = 1 } : []
+    [command(SHOW_TEXT, 0, [_INTL(CHANCE_ASK)]), command(SHOW_CHOICES, 0, [["Sí", "No"], 2]),
+     command(WHEN, 0, [0, "Sí"]), command(BLANK, 1, []), command(WHEN, 0, [1, "No"])] +
+      back + [command(EXIT, 1, []), command(BLANK, 1, []), command(CHOICES_END, 0, [])]
+  end
+
+  def self.chance_at(chance, list)
+    return list.any? { |entry| ZNuzlocke.branch_fight?(entry) } ? 0 : nil if chance[:asks]
+    asked = list.index { |entry| entry.code == SHOW_CHOICES }
+    asked && (0...asked).to_a.reverse.find { |index| list[index].code == SHOW_TEXT }
+  end
+
+  def self.chance_list(list, event_id, map_id)
+    return list unless on? && list.is_a?(Array)
+    place = [map_id || ($game_map && $game_map.map_id), event_id]
+    chance = LAST_CHANCES.find { |entry| entry[:at].include?(place) }
+    return list if chance && chance[:touch] && ZNuzlocke.battles_held?
+    at = chance && chance_at(chance, list)
+    return list unless at
+    texts = chance_texts(chance)
+    return list if texts.empty?
+    ZPackage.log("last chance told at #{place.join('/')}: #{chance_left(chance).size} fights left")
+    said = texts.map { |text| command(SHOW_TEXT, 0, [text]) }
+    said += chance_question(chance) if chance[:asks]
+    list[0...at] + said + list[at..-1]
+  rescue Exception => error
+    ZPackage.log_exception("last chance", error)
+    list
+  end
+
   def self.texts(gym)
     stretch = stretch_of(gym)
     points, fights, bosses = left(stretch)
     return [_INTL(NONE_LEFT)] if points <= 0
     combats = fights == 1 ? "1 combate" : "#{fights} combates"
     combats = _INTL(BOSSES, combats, bosses) if bosses > 0
-    amount = points == 100 ? "1 punto" : "#{figure(points)} puntos"
-    [_INTL(LEFT, points == 100 ? "queda" : "quedan", amount, combats),
+    [_INTL(LEFT, points == 100 ? "queda" : "quedan", amount(points), combats),
      _INTL(stretch == LAST_GYM ? LOST_AT_LAST : LOST_AT, stretch)]
   end
 
@@ -226,6 +347,12 @@ module ZPointsLeft
         decision = z_points_left_start_battle(canlose)
         ZPointsLeft.record(self) if ZPointsLeft.on? && decision == ZAutosave::WON && opponent
         decision
+      end
+    end
+    Interpreter.class_eval do
+      alias_method :z_points_left_setup, :setup
+      def setup(list, event_id, map_id = nil)
+        z_points_left_setup(ZPointsLeft.chance_list(list, event_id, map_id), event_id, map_id)
       end
     end
     Events.onMapUpdate += proc { |_sender, _e| ZPointsLeft.update }

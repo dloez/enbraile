@@ -4,6 +4,20 @@ export type PackageChanges = { version: number; date: string; changes: Record<La
 
 export const Z_CHANGELOG: readonly PackageChanges[] = [
   {
+    version: 26,
+    date: "2027-01-01",
+    changes: {
+      en: [
+        "Before the story makes you lose trainers for good, the game tells you which ones you haven't beaten and how many points they are worth, and lets you go back. It happens in Bosque Ladera, Hospicio Caduco, Palacio Luminalia, Ciudad Yantra and El Arma Definitiva.",
+        "The points left told at each gym no longer count those trainers once they are lost.",
+      ],
+      es: [
+        "Antes de que la historia te haga perder entrenadores para siempre, el juego te dice cuáles te quedan por ganar y cuántos puntos valen, y te deja volver. Pasa en el Bosque Ladera, el Hospicio Caduco, el Palacio Luminalia, Ciudad Yantra y El Arma Definitiva.",
+        "Los puntos que te quedan, los que te dicen al entrar en cada gimnasio, ya no cuentan a esos entrenadores cuando los has perdido.",
+      ],
+    },
+  },
+  {
     version: 25,
     date: "2027-01-01",
     changes: {

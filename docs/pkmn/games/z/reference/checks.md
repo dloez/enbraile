@@ -47,6 +47,7 @@ What each `z check` of series 2's package looks at and what it needs to run. The
 | `closed` | The events closed for the whole game |
 | `cafes` | One crêpe sold by each of Ciudad Luminalia's three cafés |
 | `lottery` | The coupon draw of Ciudad Luminalia - Oeste: one prize, always given |
+| `last-chances` | The fights about to be lost for good, told at the seven moments of the story that shut them off |
 | `gym-doors` | Gym 6's doors without fights once its badge is held, and Z's own before |
 | `escapes` | A cave's escape point |
 | `scripted-fights` | The `trainer` events of the game's scripted fights |

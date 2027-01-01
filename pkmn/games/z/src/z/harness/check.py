@@ -2173,6 +2173,7 @@ GROUPS = {
         "gym-doors",
         "cafes",
         "lottery",
+        "last-chances",
         "escapes",
         "scripted-fights",
         "fossils",
@@ -22902,6 +22903,174 @@ def check_lottery(session: Session, result: CheckResult) -> None:
         result.expect(read[name] is True, f"{name}: Z's own list is kept: {read[name]}")
 
 
+LAST_CHANCES = {
+    (46, 20): (89, True, True, 3),
+    (148, 13): (352, True, True, 2),
+    (148, 29): (352, True, True, 2),
+    (166, 4): (350, True, True, 3),
+    (208, 8): (421, False, False, 7),
+    (217, 14): (430, True, True, 2),
+    (381, 40): (759, True, False, 7),
+    (486, 6): (None, False, False, 14),
+}
+LAST_CHANCES_SOURCE = """
+switches = $game_self_switches
+world = $PokemonGlobal
+chances = ZPointsLeft::LAST_CHANCES
+shuts = chances.map { |chance| chance[:shut] }.compact
+before = [world.z_beaten, $Trainer.instance_variable_get(:@badges), world.z_package_version, shuts.map { |id| $game_switches[id] }, $game_map.instance_variable_get(:@map_id)]
+held_before = world.z_wiped_out
+load_map = lambda { |map| load_data(sprintf("Data/Map%03d.rxdata", map)) }
+maps = Hash.new { |known, map| known[map] = load_map.call(map) }
+text_of = lambda { |page| page.list.map { |command| command.parameters[command.code == 111 ? 1 : 0].to_s }.join("\\n") }
+fought = chances.map do |chance|
+  chance[:fights].map do |type, name, party, places|
+    places.map do |map, event|
+      pages = maps[map].events[event].pages
+      page = pages.find { |one| text_of.call(one).include?("PBTrainers::#{type},\\"#{name}\\"") }
+      hidden = pages.any? { |one| one.condition.switch1_valid && one.condition.switch1_id == chance[:shut] && one.list.size <= 1 }
+      [!page.nil? && page.list.any? { |command| command.code == 123 && command.parameters == ["A", 0] }, hidden]
+    end
+  end
+end
+run = lambda do |list, place|
+  interpreter = Interpreter.new
+  interpreter.setup(list, place[1], place[0])
+  interpreter.instance_variable_get(:@list)
+end
+clean = lambda do |badges|
+  $game_self_switches = Game_SelfSwitches.new
+  world.z_beaten = {}
+  $Trainer.instance_variable_set(:@badges, Array.new(badges, true))
+end
+begin
+  shuts.each { |id| $game_switches[id] = false }
+  world.z_wiped_out = false
+  told = []
+  chances.each do |chance|
+    stretch = ZStretchData::TRAINERS.find { |row| row[1] == chance[:fights][0][0] && row[2] == chance[:fights][0][1] }[0]
+    names = chance[:fights].map { |fight| fight[1] }
+    stretches = chance[:fights].map { |type, name, party, _places| ZStretchData::TRAINERS.find { |row| row[1] == type && row[2] == name && row[3].include?(party) }[0] }.uniq
+    chance[:at].each do |place|
+      $game_map.instance_variable_set(:@map_id, place[0])
+      pages = maps[place[0]].events[place[1]].pages
+      index = (0...pages.size).find { |at| ZPointsLeft.chance_at(chance, pages[at].list) }
+      list = pages[index].list
+      read = lambda do |held|
+        added = held.reject { |command| list.any? { |own| own.equal?(command) } }
+        at = held.index(added[0])
+        [added.map { |command| [command.code, command.indent, command.code == 209 ? "step" : command.parameters] },
+         held.select { |command| list.any? { |own| own.equal?(command) } } == list, at, held[at + added.size].code]
+      end
+      clean.call(stretch - 1)
+      whole = read.call(run.call(list, place))
+      chance[:fights][0..-2].each { |type, name, party, _places| world.z_beaten[ZPointsLeft.key(type, name, party)] = true }
+      one = read.call(run.call(list, place))[0][0..1].map { |entry| entry[2][0] }
+      type, name, party = chance[:fights][-1]
+      world.z_beaten[ZPointsLeft.key(type, name, party)] = true
+      plain = [run.call(list, place).equal?(list)]
+      clean.call(stretch - 1)
+      chance[:fights].each { |_type, _name, _party, places| $game_self_switches[[places[0][0], places[0][1], "A"]] = true if places[0] }
+      by_switch = ZPointsLeft.chance_left(chance).map { |fight| fight[1] }.uniq
+      clean.call(stretch)
+      plain.push(run.call(list, place).equal?(list)) if stretch <= 12
+      clean.call(stretch - 1)
+      world.z_package_version = nil
+      plain.push(run.call(list, place).equal?(list))
+      world.z_package_version = before[2]
+      others = (0...pages.size).reject { |at| at == index }.map { |at| run.call(pages[at].list, place).equal?(pages[at].list) }
+      count = nil
+      if chance[:shut]
+        open = ZPointsLeft.left(stretch)
+        $game_switches[chance[:shut]] = true
+        count = [open, ZPointsLeft.left(stretch)]
+        $game_switches[chance[:shut]] = false
+      end
+      told.push([place, chance[:shut], names, stretches, pages[index].trigger, whole, one, plain, by_switch, others, count, chance[:in]])
+    end
+  end
+  { "fought" => fought, "told" => told }
+ensure
+  $game_self_switches = switches
+  world.z_beaten = before[0]
+  world.z_wiped_out = held_before
+  $Trainer.instance_variable_set(:@badges, before[1])
+  world.z_package_version = before[2]
+  shuts.each_with_index { |id, index| $game_switches[id] = before[3][index] }
+  $game_map.instance_variable_set(:@map_id, before[4])
+end
+"""
+
+
+def check_last_chances(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    read = eval_json(session, LAST_CHANCES_SOURCE)
+    weight = round(default_settings()["settings"]["storyTrainer"] * 100)
+    won = [place[0] for chance in read["fought"] for fight in chance for place in fight]
+    result.expect(all(won), f"{len(won)} trainer events fight who the table says, won on A: {won}")
+    result.expect(
+        {tuple(row[0]) for row in read["told"]} == set(LAST_CHANCES),
+        f"told at {[row[0] for row in read['told']]}",
+    )
+
+    def said(where: str, fights: list[str]) -> list[str]:
+        amount = f"{len(fights) * weight / 100:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+        names = list(dict.fromkeys(fights))
+        count = "queda 1 combate" if len(fights) == 1 else f"quedan {len(fights)} combates"
+        who = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} y {names[-1]}"
+        return [
+            f"¡Ojo! En {where} te {count} sin ganar: {who}.",
+            f"Si sigues, pierdes la oportunidad y {amount} punto{'' if amount == '1' else 's'}.",
+        ]
+
+    for row in read["told"]:
+        (
+            place,
+            shut,
+            names,
+            stretches,
+            trigger,
+            whole,
+            one,
+            plain,
+            by_switch,
+            others,
+            count,
+            where,
+        ) = row
+        switch, asks, touch, fights = LAST_CHANCES[tuple(place)]
+        added: list[list[Any]] = [[101, 0, [text]] for text in said(where, names)]
+        if asks:
+            added += [[101, 0, ["¿Quieres continuar?"]], [102, 0, [["Sí", "No"], 2]]]
+            added += [[402, 0, [0, "Sí"]], [0, 1, []], [402, 0, [1, "No"]]]
+            added += [[209, 1, "step"], [210, 1, []]] if touch else []
+            added += [[115, 1, []], [0, 1, []], [404, 0, []]]
+        result.expect(
+            shut == switch and len(names) == fights and len(stretches) == 1,
+            f"{place}: {fights} fights of gym {stretches}, shut by S{shut}",
+        )
+        result.expect((trigger == 1) == touch, f"{place}: trigger {trigger}, steps back: {touch}")
+        result.expect(
+            whole[0] == added
+            and whole[1]
+            and (whole[2] == 0) == asks
+            and (asks or whole[3] == 101),
+            f"{place}: told with {fights} left, its own list kept: {whole}",
+        )
+        result.expect(one == said(where, names[-1:]), f"{place}: one left: {one}")
+        result.expect(all(plain), f"{place}: nothing once won, late or without the mark: {plain}")
+        unmarked = ["Volus"] if "Volus" in names else []
+        result.expect(by_switch == unmarked, f"{place}: won on the self switches: {by_switch}")
+        result.expect(all(others), f"{place}: its other pages are left alone: {others}")
+        if count and stretches[0] <= POINTS_LEFT_GYMS:
+            opened, closed = count
+            result.expect(
+                closed == [opened[0] - fights * weight, opened[1] - fights, opened[2]],
+                f"{place}: gym {stretches[0]} counts {fights} fewer once shut: {opened}, {closed}",
+            )
+
+
 ESCAPES_CAVE = (27, 28)
 ESCAPES_KEPT = (28, 433)
 ESCAPES_SHUT = (314, 476)
@@ -33402,6 +33571,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "gym-doors": check_gym_doors,
     "cafes": check_cafes,
     "lottery": check_lottery,
+    "last-chances": check_last_chances,
     "escapes": check_escapes,
     "scripted-fights": check_scripted_fights,
     "fossils": check_fossils,
