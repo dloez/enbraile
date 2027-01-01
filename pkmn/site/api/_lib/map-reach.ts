@@ -3,7 +3,7 @@ import { type Table, tableOf } from "./map-art.js";
 
 export type ReachCondition = { switches?: number[]; variable?: [number, number]; self?: string };
 
-export type ReachPage = { when: ReachCondition; blocks?: true; soon?: true; lens?: true; tool?: string };
+export type ReachPage = { when: ReachCondition; blocks?: true; lens?: true; tool?: string };
 
 export type ReachGate = "surf" | "waterfall" | { open: string[] } | { via: string; pages: number[]; items?: string[]; switches?: number[] } | { idle: string; pages: number[] };
 
@@ -19,8 +19,13 @@ export type ReachGraph = {
   autos: ReachAuto[];
   spots: Record<string, number[]>;
   levers?: ReachLever[];
+  scenes?: Record<string, ReachScene[]>;
   fly?: ReachFly;
 };
+
+export type ReachRaise = { id: number; to: number | null };
+
+export type ReachScene = { via: string; pages: { when: ReachCondition; switches: number[]; raises: ReachRaise[] }[] };
 
 export type ReachLever = { via: string; nodes: number[]; pages: Record<string, number[]> };
 
@@ -111,7 +116,7 @@ type RawPage = {
   items: string[];
   switches: number[];
   flips: number[];
-  variables: number[];
+  raises: ReachRaise[];
 };
 
 type RawEvent = { key: string; x: number; y: number; tiles: [number, number][]; pages: RawPage[] };
@@ -293,11 +298,12 @@ function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: n
   });
   const switches = switched.flatMap(({ id, on }) => (on ? [id] : []));
   const flips = sprite === LEVER && trigger === ACTION ? [...new Set(switched.map(({ id }) => id))] : [];
-  const variables = commands.flatMap((command) => {
+  const raises = commands.flatMap((command): ReachRaise[] => {
     const [from, to, operation, kind, value] = command.params;
     if (command.code !== VARIABLES || !isInt(from) || !isInt(to)) return [];
-    const raises = operation === ADD || (operation === SET && !(kind === 0 && value === 0));
-    return raises ? Array.from({ length: Math.max(0, to - from + 1) }, (_, at) => from + at) : [];
+    if (operation !== ADD && (operation !== SET || (kind === 0 && value === 0))) return [];
+    const reached = operation === SET && kind === 0 && isInt(value) ? value : null;
+    return Array.from({ length: Math.max(0, to - from + 1) }, (_, at) => ({ id: from + at, to: reached }));
   });
   return {
     when: conditionOf(page, map, event),
@@ -311,7 +317,7 @@ function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: n
     items,
     switches,
     flips,
-    variables,
+    raises,
   };
 }
 
@@ -323,6 +329,7 @@ class Builder {
   readonly autos: ReachAuto[] = [];
   readonly spots: Record<string, number[]> = {};
   readonly levers: ReachLever[] = [];
+  readonly scenes: Record<string, ReachScene[]> = {};
   private readonly seen = new Set<string>();
   private readonly pending: Pending[] = [];
   private readonly autoPending: { map: number; x: number; y: number; via: string; pages: number[]; from: number }[] = [];
@@ -537,10 +544,6 @@ class Builder {
       }
       return [...found];
     };
-    const setSwitches = new Set(raw.flatMap((event) => event.pages.flatMap((page) => page.switches)));
-    const setVariables = new Set(raw.flatMap((event) => event.pages.flatMap((page) => page.variables)));
-    const soon = (page: RawPage) =>
-      page.blocks && ((page.when.switches ?? []).some((id) => setSwitches.has(id)) || (!!page.when.variable && setVariables.has(page.when.variable[0])));
     const counter = (x: number, y: number) => LAYERS.some((z) => ((passages[at(x, y, z)] ?? 0) & COUNTER) !== 0);
     const acrossCounter = (tiles: [number, number][]) => {
       const found: number[] = [];
@@ -554,12 +557,16 @@ class Builder {
       }
       return found;
     };
+    const scenes = raw.flatMap((event) => {
+      const pages = event.pages.map(({ when, trigger, switches, raises }) => (trigger === ACTION ? { when, switches: [], raises: [] } : { when, switches, raises }));
+      return pages.some((page) => page.switches.length || page.raises.length) ? [{ via: event.key, pages }] : [];
+    });
+    if (scenes.length) this.scenes[String(id)] = scenes;
     for (const event of raw) {
       if (event.pages.some((page) => page.blocks || page.transfers.length || page.flips.length)) {
         this.events[event.key] = event.pages.map((page) => ({
           when: page.when,
           ...(page.blocks ? { blocks: true as const } : {}),
-          ...(soon(page) ? { soon: true as const } : {}),
           ...(page.lens ? { lens: true as const } : {}),
           ...(page.blocks && page.tool ? { tool: page.tool } : {}),
         }));
@@ -672,7 +679,7 @@ class Builder {
   finish(files: Map<string, Uint8Array>): ReachGraph {
     for (const link of this.pending) for (const to of this.target(link.map, link.x, link.y)) for (const from of link.from) this.edge(from, to, link.gate);
     for (const auto of this.autoPending) for (const to of this.target(auto.map, auto.x, auto.y)) this.autos.push({ map: auto.from, to, via: auto.via, pages: auto.pages });
-    return { nodes: this.nodes, grids: this.grids, events: this.events, edges: this.edges, autos: this.autos, spots: this.spots, levers: this.levers, fly: this.fly(files) };
+    return { nodes: this.nodes, grids: this.grids, events: this.events, edges: this.edges, autos: this.autos, spots: this.spots, levers: this.levers, scenes: this.scenes, fly: this.fly(files) };
   }
 
   private fly(files: Map<string, Uint8Array>): ReachFly {
@@ -792,6 +799,27 @@ export function reach(graph: ReachGraph, state: ReachState): Reached | null {
     known.set(key, found);
     return found;
   };
+  const aheads = new Map<string, (when: ReachCondition) => boolean>();
+  const aheadOn = (on: string) => {
+    const held = aheads.get(on);
+    if (held) return held;
+    const turned = new Set([...switches, ...loose]);
+    const raised = new Map<number, number>();
+    const comes = (when: ReachCondition) =>
+      (when.switches ?? []).every((id) => turned.has(id)) &&
+      (!when.variable || Math.max(state.variables[String(when.variable[0])] ?? 0, raised.get(when.variable[0]) ?? 0) >= when.variable[1]) &&
+      (!when.self || selves.has(when.self));
+    let left = (graph.scenes?.[on] ?? []).flatMap(({ pages }) => pages.slice(Math.max(0, pages.findLastIndex((page) => could(page.when)))));
+    for (let played = left.filter((page) => comes(page.when)); played.length; played = left.filter((page) => comes(page.when))) {
+      left = left.filter((page) => !played.includes(page));
+      for (const page of played) {
+        for (const id of page.switches) turned.add(id);
+        for (const { id, to } of page.raises) raised.set(id, Math.max(raised.get(id) ?? 0, to ?? Infinity));
+      }
+    }
+    aheads.set(on, comes);
+    return comes;
+  };
   const holds = (item: string, count = 1) => (state.items[item] ?? 0) >= count;
   const knows = (tool: string) => (state.variables[RECIPES_VARIABLE] ?? 0) >= (TOOL_RECIPES[tool] ?? Infinity);
   const solidOn = (key: string, page: number) => {
@@ -800,7 +828,8 @@ export function reach(graph: ReachGraph, state: ReachState): Reached | null {
       const { blocks: solid, lens, tool } = pages[page]!;
       return solid === true && !(lens && holds(LENS_ITEM)) && !(tool && knows(tool));
     }
-    return pages.some((held, at) => held.soon === true && pages.slice(at + 1).some((later) => later.blocks !== true));
+    const ahead = aheadOn(key.slice(0, key.indexOf(":")));
+    return pages.some((held, at) => held.blocks === true && ahead(held.when) && pages.slice(at + 1).some((later) => later.blocks !== true));
   };
   const blocks = (key: string) => pagesOf(key).every((page) => solidOn(key, page));
   const surf = state.badges >= SURF_BADGES && holds(SURF_ITEM);
@@ -855,6 +884,7 @@ export function reach(graph: ReachGraph, state: ReachState): Reached | null {
   for (let freed = pulled(reached); freed.length; freed = pulled(reached)) {
     for (const id of freed) loose.add(id);
     known.clear();
+    aheads.clear();
     ({ reached, maps } = walk());
   }
   const cut = Object.entries(graph.spots)
