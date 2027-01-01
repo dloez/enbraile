@@ -39,6 +39,12 @@ module ZShops
   LEAGUE_CHOICE = "Comprar megapiedra"
   LEAGUE_SCRIPT = "ZShops.buy_league_stone"
   CRAFTED_ON_THE_SPOT = { "POLVOEXPLOSIVO" => 3, "HACHAENDEBLE" => 10, "LLAVEMERCURICA" => 11 }
+  CAFES = [[177, 8], [179, 4], [395, 8]]
+  CAFE_GIVES = /pbReceiveItem\(:CREPE\)/
+  CAFE_SOLD = "Ya te llevaste tu crêpe. Solo vendemos una por cliente."
+  CAFE_SWITCH = "A"
+  SET_SELF_SWITCH = 123
+  TURN_ON = 0
   GATE_MAP = 136
   GATE_EVENT = 9
   GATE_ITEM = "POLVOEXPLOSIVO"
@@ -346,6 +352,24 @@ module ZShops
       list.any? { |entry| entry.code == 121 && entry.parameters == TILE_SWITCH }
   end
 
+  def self.cafe?(event_id)
+    CAFES.include?([map_id, event_id])
+  end
+
+  def self.cafe_list(list, event_id)
+    if $game_self_switches[[map_id, event_id, CAFE_SWITCH]]
+      ZPackage.log("crepe of map #{map_id} sold out: bought once")
+      return [command(SHOW_TEXT, 0, [_INTL(CAFE_SOLD)]), command(BLANK, 0, [])]
+    end
+    sold = []
+    list.each do |entry|
+      sold.push(entry)
+      next unless entry.code == SCRIPT && entry.parameters[0].to_s =~ CAFE_GIVES
+      sold.push(command(SET_SELF_SWITCH, entry.indent, [CAFE_SWITCH, TURN_ON]))
+    end
+    sold
+  end
+
   def self.gate_rock?(event_id, list)
     map_id == GATE_MAP && event_id == GATE_EVENT &&
       list.any? { |entry| entry.code == CONDITION && entry.parameters[1].to_s =~ GATE_USES }
@@ -408,6 +432,8 @@ module ZShops
       prize_list(list)
     elsif map_id == LEAGUE_MAP && event_id == LEAGUE_EVENT && league_stone_open?
       league_list(list)
+    elsif cafe?(event_id)
+      cafe_list(list, event_id)
     elsif gate_rock?(event_id, list)
       gate_list(list)
     elsif (recipe = spot_recipe(list))

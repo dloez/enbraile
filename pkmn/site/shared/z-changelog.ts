@@ -4,6 +4,14 @@ export type PackageChanges = { version: number; date: string; changes: Record<La
 
 export const Z_CHANGELOG: readonly PackageChanges[] = [
   {
+    version: 24,
+    date: "2027-01-01",
+    changes: {
+      en: ["Café Soleil, Café Can Can and Café Galanes, in Ciudad Luminalia, each sell you only one crêpe."],
+      es: ["El Café Soleil, el Café Can Can y el Café Galanes, en Ciudad Luminalia, solo te venden una crêpe cada uno."],
+    },
+  },
+  {
     version: 23,
     date: "2027-01-01",
     changes: {

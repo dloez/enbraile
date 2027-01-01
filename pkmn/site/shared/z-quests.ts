@@ -21,7 +21,10 @@ export type ZDone = { map: number; events: readonly number[]; done: DoneRule };
 
 export const Z_DONE: readonly ZDone[] = [
   { map: 146, events: [5, 11, 12, 13, 14, 15], done: { switch: 360 } },
+  { map: 177, events: [8], done: { self: "177:8:A" } },
+  { map: 179, events: [4], done: { self: "179:4:A" } },
   { map: 381, events: [40], done: { switch: 758 } },
+  { map: 395, events: [8], done: { self: "395:8:A" } },
   { map: 490, events: [2], done: { switch: 814 } },
   { map: 497, events: [2], done: { switch: 800 } },
 ];

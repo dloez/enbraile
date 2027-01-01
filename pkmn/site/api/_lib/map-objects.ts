@@ -392,7 +392,7 @@ export function objectOfEvent(pages: Page[], map: number, event: number): Object
   if (!held) return null;
   const known = Z_DONE.find((one) => one.map === map && one.events.includes(event));
   const rule = known
-    ? { done: known.done, source: "switch" as const }
+    ? { done: known.done, source: "self" in known.done ? ("self" as const) : ("switch" as const) }
     : held.repeatable
       ? { done: null, source: "none" as const }
       : held.rewardAt !== undefined

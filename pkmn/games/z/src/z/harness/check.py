@@ -2171,6 +2171,7 @@ GROUPS = {
         "level-caps",
         "closed",
         "gym-doors",
+        "cafes",
         "escapes",
         "scripted-fights",
         "fossils",
@@ -22790,6 +22791,58 @@ def check_gym_doors(session: Session, result: CheckResult) -> None:
     )
 
 
+CAFES = ((177, 8), (179, 4), (395, 8))
+CAFES_SOLD = "Ya te llevaste tu crêpe. Solo vendemos una por cliente."
+CAFES_SOURCE = """
+switches = $game_self_switches
+held = $game_map.instance_variable_get(:@map_id)
+mark = $PokemonGlobal.z_package_version
+begin
+  {cafes}.map do |map, event|
+    own = load_data(sprintf("Data/Map%03d.rxdata", map)).events[event].pages[0].list
+    $game_map.instance_variable_set(:@map_id, map)
+    read = lambda do |bought, marked|
+      $game_self_switches = Game_SelfSwitches.new
+      $game_self_switches[[map, event, "A"]] = bought
+      $PokemonGlobal.z_package_version = marked ? mark : nil
+      interpreter = Interpreter.new
+      interpreter.setup(own, event, map)
+      list = interpreter.instance_variable_get(:@list)
+      at = list.index { |command| command.code == 123 }
+      [list.equal?(own), list.length - own.length,
+       at ? [list[at - 1].parameters, list[at].parameters, list[at - 1].indent == list[at].indent] : nil,
+       list.length == 2 ? list[0].parameters[0] : nil]
+    end
+    [read.call(false, true), read.call(true, true), read.call(true, false)]
+  end
+ensure
+  $game_self_switches = switches
+  $game_map.instance_variable_set(:@map_id, held)
+  $PokemonGlobal.z_package_version = mark
+end
+"""
+
+
+def check_cafes(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    read = eval_json(session, CAFES_SOURCE.replace("{cafes}", json.dumps(CAFES)))
+    for (map_id, event), (first, again, unmarked) in zip(CAFES, read, strict=True):
+        place = f"{map_id}/{event}"
+        result.expect(
+            first == [False, 1, [["Kernel.pbReceiveItem(:CREPE)"], ["A", 0], True], None],
+            f"{place} sells its crepe and then turns its self switch A on: {first}",
+        )
+        result.expect(
+            again[0] is False and again[2] is None and again[3] == CAFES_SOLD,
+            f"{place} with the switch on only says {again[3]}",
+        )
+        result.expect(
+            unmarked == [True, 0, None, None],
+            f"{place} on a save the package did not set up keeps Z's own list: {unmarked}",
+        )
+
+
 ESCAPES_CAVE = (27, 28)
 ESCAPES_KEPT = (28, 433)
 ESCAPES_SHUT = (314, 476)
@@ -33288,6 +33341,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "level-caps": check_level_caps,
     "closed": check_closed,
     "gym-doors": check_gym_doors,
+    "cafes": check_cafes,
     "escapes": check_escapes,
     "scripted-fights": check_scripted_fights,
     "fossils": check_fossils,
