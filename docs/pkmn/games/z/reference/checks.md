@@ -45,7 +45,7 @@ What each `z check` of series 2's package looks at and what it needs to run. The
 | `strong-party` | The strong Pokémon limit |
 | `level-caps` | Caps per gym, the menu's line and the Rare Candy |
 | `closed` | The events closed for the whole game |
-| `gym-doors` | Gym 6's door run shut once its badge is held |
+| `gym-doors` | Gym 6's doors without fights once its badge is held, and Z's own before |
 | `escapes` | A cave's escape point |
 | `scripted-fights` | The `trainer` events of the game's scripted fights |
 | `fossils`, `digs` | Revivals and the two digs |

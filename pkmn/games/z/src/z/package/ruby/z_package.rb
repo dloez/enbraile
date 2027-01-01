@@ -110,9 +110,11 @@ module ZPackage
   YANTRA_MAP = 381
   YANTRA_TAKEN = [461, 45, 30]
   DOORS_MAP = 146
-  DOORS_THRESHOLD = 3
+  DOORS = [5, 11, 12, 13, 14, 15]
   DOORS_BADGE = 5
-  DOORS_SHUT = "Ya tienes la medalla de Belladona: los umbrales del bastión están cerrados."
+  DOORS_ROLL = [153, 153, 0, 2, 0, 1]
+  DOORS_CALM = [153, 153, 0, 0, 0]
+  SET_VARIABLES = 122
   LIFT_MAZE_MAP = 476
   LIFT_MAZE_DOOR_MAP = 475
   LIFT_MAZE_SWITCHES = [789, 790, 791]
@@ -611,23 +613,21 @@ module ZPackage
     target[0] == YANTRA_MAP && $game_switches[CHALLENGES_SWITCH] ? YANTRA_TAKEN.dup : target
   end
 
-  def self.doors_shut?(map_id, event_id)
-    applied? && map_id == DOORS_MAP && event_id == DOORS_THRESHOLD && $Trainer && $Trainer.badges[DOORS_BADGE] ? true : false
+  def self.doors_calm?(map_id, event_id)
+    applied? && map_id == DOORS_MAP && DOORS.include?(event_id) && $Trainer && $Trainer.badges[DOORS_BADGE] ? true : false
   end
 
-  def self.doors_list
-    route = RPG::MoveRoute.new
-    route.repeat = false
-    route.skippable = false
-    route.list = [RPG::MoveCommand.new(STEP_BACK), RPG::MoveCommand.new(STOP)]
-    [RPG::EventCommand.new(TEXT, 0, [_INTL(DOORS_SHUT)]), RPG::EventCommand.new(MOVE_ROUTE, 0, [PLAYER, route]),
-     RPG::EventCommand.new(STOP, 0, [])]
+  def self.calm_door(list)
+    list.map do |command|
+      next command unless command.code == SET_VARIABLES && command.parameters == DOORS_ROLL
+      RPG::EventCommand.new(SET_VARIABLES, command.indent, DOORS_CALM.dup)
+    end
   end
 
   def self.event_list(list, event_id, map_id)
-    return list unless list.is_a?(Array) && doors_shut?(map_id || ($game_map && $game_map.map_id), event_id)
-    log("gym 6's doors shut: badge 6 held")
-    doors_list
+    return list unless list.is_a?(Array) && doors_calm?(map_id || ($game_map && $game_map.map_id), event_id)
+    log("gym 6's door #{event_id} without a fight: badge 6 held")
+    calm_door(list)
   end
 
   def self.map_changing(from, to)

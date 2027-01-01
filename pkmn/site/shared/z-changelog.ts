@@ -4,6 +4,14 @@ export type PackageChanges = { version: number; date: string; changes: Record<La
 
 export const Z_CHANGELOG: readonly PackageChanges[] = [
   {
+    version: 23,
+    date: "2027-01-01",
+    changes: {
+      en: ["Gym 6's doors stay open after you win Belladona's badge, with no trainers to fight, so you can still go in for the capture."],
+      es: ["Las puertas del gimnasio 6 siguen abiertas tras ganar la medalla de Belladona, sin entrenadores con los que combatir, así que aún puedes entrar a por la captura."],
+    },
+  },
+  {
     version: 22,
     date: "2027-01-01",
     changes: {

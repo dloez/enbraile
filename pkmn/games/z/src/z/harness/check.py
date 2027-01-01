@@ -22717,9 +22717,9 @@ GYM_DOORS_MAP = 146
 GYM_DOORS_THRESHOLD = 3
 GYM_DOORS = (5, 11, 12, 13, 14, 15)
 GYM_DOORS_BADGE = 5
-GYM_DOORS_RUN = ([35, 51], [66, 52])
-GYM_DOORS_SHUT = "Ya tienes la medalla de Belladona: los umbrales del bastión están cerrados."
-GYM_DOORS_LINE = "package gym 6's doors shut: badge 6 held"
+GYM_DOORS_ROLL = [153, 153, 0, 2, 0, 1]
+GYM_DOORS_CALM = [153, 153, 0, 0, 0]
+GYM_DOORS_LINE = "without a fight: badge 6 held"
 GYM_DOORS_SOURCE = """
 world = $PokemonGlobal
 mark = world.z_package_version
@@ -22733,29 +22733,16 @@ read = lambda do |event, held, marked|
   interpreter = Interpreter.new
   interpreter.setup(own, event, {map})
   list = interpreter.instance_variable_get(:@list)
-  route = list.find { |command| command.code == 209 }
-  [list.equal?(own), list.map { |command| command.code }, list.select { |command| command.code == 101 }.map { |command| command.parameters[0] },
-   route ? [route.parameters[0], route.parameters[1].list.map { |move| move.code }] : nil]
+  changed = (0...own.length).select { |index| !list[index].equal?(own[index]) }
+  [list.equal?(own), list.length == own.length,
+   changed.map { |index| [own[index].code, own[index].parameters, list[index].code, list[index].parameters, own[index].indent == list[index].indent] }]
 end
 begin
-  into = []
-  load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
-    events = load_data(sprintf("Data/Map%03d.rxdata", map)).events rescue next
-    events.keys.sort.each do |id|
-      events[id].pages.each do |page|
-        page.list.each do |command|
-          next unless command.code == 201 && command.parameters[0] == 0 && command.parameters[1] == {map}
-          into.push([map, id]) if {run}.include?([command.parameters[2], command.parameters[3]])
-        end
-      end
-    end
-  end
   {
-    "into" => into.uniq,
-    "before" => read.call({threshold}, false, true),
-    "after" => read.call({threshold}, true, true),
-    "unmarked" => read.call({threshold}, true, false),
-    "doors" => {doors}.map { |door| read.call(door, true, true)[0] }
+    "threshold" => read.call({threshold}, true, true),
+    "before" => {doors}.map { |door| read.call(door, false, true) },
+    "after" => {doors}.map { |door| read.call(door, true, true) },
+    "unmarked" => {doors}.map { |door| read.call(door, true, false) }
   }
 ensure
   world.z_package_version = mark
@@ -22773,43 +22760,34 @@ def check_gym_doors(session: Session, result: CheckResult) -> None:
         ("map", GYM_DOORS_MAP),
         ("threshold", GYM_DOORS_THRESHOLD),
         ("badge", GYM_DOORS_BADGE),
-        ("run", json.dumps(list(GYM_DOORS_RUN))),
         ("doors", json.dumps(list(GYM_DOORS))),
     ):
         source = source.replace("{" + name + "}", str(value))
     read = eval_json(session, source)
-    expected_into = sorted(
-        [[GYM_DOORS_MAP, GYM_DOORS_THRESHOLD]] + [[GYM_DOORS_MAP, door] for door in GYM_DOORS]
+    kept = [True, True, []]
+    result.expect(
+        read["threshold"] == kept,
+        f"with badge 6 the threshold runs Z's own list: {read['threshold']}",
     )
     result.expect(
-        sorted(read["into"]) == expected_into,
-        f"only the threshold and the doors lead into the run: {read['into']}",
+        read["before"] == [kept] * len(GYM_DOORS),
+        f"without badge 6 the doors {list(GYM_DOORS)} run Z's own lists: {read['before']}",
     )
-    own, _, said, _ = read["before"]
+    calm = [False, True, [[122, GYM_DOORS_ROLL, 122, GYM_DOORS_CALM, True]]]
     result.expect(
-        own is True
-        and said[:1]
-        == ["Una vez cruzado el umbral, no podrás volver atrás hasta que llegues a la Regente."],
-        f"without badge 6 the threshold runs Z's own list: {said[:1]}",
-    )
-    own, codes, said, route = read["after"]
-    result.expect(
-        own is False
-        and codes == [101, 209, 0]
-        and said == [GYM_DOORS_SHUT]
-        and route == [-1, [1, 0]],
-        f"with badge 6 the threshold says {said}, steps the player back {route} and nothing else, {codes}",
+        read["after"] == [calm] * len(GYM_DOORS),
+        "with badge 6 each door changes one command, the draw between a fight and none, to none:"
+        f" {read['after']}",
     )
     result.expect(
-        read["unmarked"][0] is True,
-        f"with badge 6 on a save the package did not set up, Z's own list: {read['unmarked'][0]}",
-    )
-    result.expect(
-        read["doors"] == [True] * len(GYM_DOORS),
-        f"the doors {list(GYM_DOORS)} keep their own lists: {read['doors']}",
+        read["unmarked"] == [kept] * len(GYM_DOORS),
+        f"with badge 6 on a save the package did not set up, Z's own lists: {read['unmarked']}",
     )
     count = len(log_lines(session, GYM_DOORS_LINE)) - since
-    result.expect(count == 1, f"{count} '{GYM_DOORS_LINE}' log lines for the one shut setup")
+    result.expect(
+        count == len(GYM_DOORS),
+        f"{count} '{GYM_DOORS_LINE}' log lines for the {len(GYM_DOORS)} doors set up",
+    )
 
 
 ESCAPES_CAVE = (27, 28)
