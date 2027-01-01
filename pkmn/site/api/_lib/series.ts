@@ -7,7 +7,7 @@ import type { Snapshot } from "../../shared/snapshot.js";
 import { POINTS_PER_COMBAT, POINTS_PER_WIN } from "../../shared/league.js";
 import { gymOf, type SeriesListItem, type SeriesPage } from "../../shared/series.js";
 import type { SeriesRulesPage } from "../../shared/series-rules.js";
-import { buildGen } from "../../shared/games.js";
+import { buildGen, zBuild } from "../../shared/games.js";
 import { db } from "./db.js";
 import { downloadUrl } from "./files.js";
 import { game, milestone, playerState, save, series, seriesPlayer, snapshot, user } from "./schema.js";
@@ -98,6 +98,7 @@ seriesRoutes.get("/:number", async (c) => {
     milestones,
     trainers: (await trainersOf(row.id, user, live)).map((trainer) => ({ ...trainer, points: pointsOf(trainer.id), canUpload: mayUpload(user, row, trainer.id) })),
     canDownload: chosen?.fileKey != null && (!!user.admin || (await plays(row.id, user.id))),
+    changelog: zBuild(chosen?.baseBuild ?? null) ? (chosen?.releaseManifest?.packageVersion ?? null) : null,
     itemMaps: await hasItemMaps(row.gameId),
   };
   return c.json(page);

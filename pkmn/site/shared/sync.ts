@@ -133,7 +133,7 @@ export const syncSubmitAnswer = syncAnswer.extend({ milestone: z.string().nullab
 
 const constant = z.string().regex(GAME_ITEM);
 
-const itemWanted = { kind: z.literal("giftItem"), item: constant, count: z.int().min(1).max(GIFT_COUNT_MAX) };
+const itemWanted = { kind: z.literal("giftItem"), item: constant, count: z.int().min(1).max(GIFT_COUNT_MAX), move: constant.optional() };
 
 const pokemonWanted = {
   kind: z.literal("giftPokemon"),
@@ -232,7 +232,13 @@ export const adminGame = z.object({
   ),
 });
 
-export const giftCatalogue = z.object({ game: z.string().nullable(), items: z.array(gameItem), dex: gameDex.nullable() });
+export const giftCatalogue = z.object({ game: z.string().nullable(), items: z.array(gameItem), dex: gameDex.nullable(), draws: z.boolean() });
+
+export const GIFT_DRAW_KINDS = ["pokemon", "item", "tm"] as const;
+
+export const giftDrawKind = z.enum(GIFT_DRAW_KINDS);
+
+export const giftDraw = z.object({ gift: actionGift, badges: z.int().min(0) });
 
 export function withItemIds(state: SyncState, showdownItem: (item: string) => string | null): SyncState {
   const read = <E extends { item: string; showdown: string | null }>(entry: E): E => ({ ...entry, showdown: entry.showdown ?? showdownItem(entry.item) });
@@ -300,6 +306,10 @@ export type ChargedChange = TeamChange & { was: string | null; had?: true };
 export type GameActionInput = z.infer<typeof gameActionInput>;
 
 export type ActionGift = z.infer<typeof actionGift>;
+
+export type GiftDrawKind = z.infer<typeof giftDrawKind>;
+
+export type GiftDraw = z.infer<typeof giftDraw>;
 
 export type GiftCatalogue = z.infer<typeof giftCatalogue>;
 

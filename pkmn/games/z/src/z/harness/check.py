@@ -1776,6 +1776,8 @@ POSTGAME_FLY = {
     "Pueblo Cromlech": (480, [480, 1, 1], [480, 1, 1], [422, 19, 67]),
     "Pueblo Lienzo": (3, [3, 1, 1], [3, 1, 1], [504, 34, 14]),
 }
+SITE_DRAWS = Path(__file__).resolve().parents[5] / "site" / "shared" / "z-draws.ts"
+DRAWS_FILE = "z-draws.json"
 SITE_CLOSED = Path(__file__).resolve().parents[5] / "site" / "shared" / "z-closed.ts"
 SITE_CLOSED_SOURCE = "[ZClosed::EVENTS.keys + ZClosed::STATUES, ZPackage::SHUT_EVENTS.to_a]"
 DROPS_LINE = "package wild drops ready"
@@ -1796,6 +1798,9 @@ DROPS_CASES = (
 DEX_EGGS = ("MANAPHY", "RIOLU")
 DEX_PARTY_OPTION = "Pokedex"
 MACHINES_LINE = "package found TMs ready"
+MORE_MACHINES_LINE = "package more TMs ready"
+MACHINES_BALL_DRAWS = 1000
+MACHINES_BALL_SHARE = (0.18, 0.30)
 TEXTS_LINE = "package texts ready"
 TEXTS_FILE = "z_texts.rb"
 TEXTS_ROW = re.compile(r'^ +:(\w+) => "(.*)",?$', re.MULTILINE)
@@ -4283,9 +4288,44 @@ flee = (1..PBItems.maxValue).select {{ |item| doll && ItemHandlers::UseInBattle[
 """
 
 
+SITE_DRAWS_SOURCE = """
+named = (1..PBItems.maxValue).select { |item| PBItems.getName(item).to_s != "" }
+items = named.reject { |item| RandomizedChallenge.excluded_item?(item) || pbIsTechnicalMachine?(item) }
+moves = (1..PBMoves.maxValue).select do |move|
+  PBMoves.getName(move).to_s != "" && ZRandom.drawable_move?(move) && !RandomizedChallenge::MOVEBLACKLIST.include?(move)
+end
+{"Z_DRAW_MONS" => ZDraw.draws.map { |species, *rest| [getConstantName(PBSpecies, species), *rest] },
+ "Z_DRAW_ITEMS" => items.map { |item| getConstantName(PBItems, item) },
+ "Z_DRAW_MOVES" => moves.map do |move|
+   [getConstantName(PBMoves, move), PBMoveData.new(move).basedamage > ZMachines::POWER_LIMIT,
+    RandomizedChallenge::ADVANCED_BADGE_MOVES_BLACKLIST.include?(move)]
+ end,
+ "Z_MACHINES" => ZMachines.all.size}
+"""
+
+
+def check_site_draws(session: Session, result: CheckResult) -> None:
+    game = eval_json(session, SITE_DRAWS_SOURCE)
+    path = session.session_dir / DRAWS_FILE
+    path.write_text(json.dumps(game), encoding="utf-8")
+    text = SITE_DRAWS.read_text(encoding="utf-8") if SITE_DRAWS.is_file() else ""
+    site = {
+        name: json.loads(value)
+        for name, value in re.findall(r"^export const (\w+).*? = (.+);$", text, re.MULTILINE)
+    }
+    differ = [name for name, value in game.items() if site.get(name) != value]
+    result.expect(
+        not differ,
+        f"what the site draws from is what the game does ({len(game['Z_DRAW_MONS'])} "
+        f"species-forms, {len(game['Z_DRAW_ITEMS'])} items, {len(game['Z_DRAW_MOVES'])} moves, "
+        f"{game['Z_MACHINES']} TMs); differ: {differ}; the game's in {path}",
+    )
+
+
 def check_random_items(session: Session, result: CheckResult) -> None:
     if eval_json(session, "ZPackage.applied? && random_items_enabled?") is not True:
         raise CheckError("no game set up by the package with random items on is loaded")
+    check_site_draws(session, result)
     banned, mints, game_kept, excluded, game_excluded, mints_excluded, drawn, held, balls, flee = (
         eval_json(session, random_items_source())
     )
@@ -17533,6 +17573,42 @@ r
 """
 
 
+GREY_SOURCE = """
+pause_random_species
+begin
+  mon = PokeBattle_Pokemon.new(getConst(PBSpecies, :CHARMANDER), 20, $Trainer)
+ensure
+  resume_random_species
+end
+icons = [PokemonIconSprite.new(mon), PokemonBoxIcon.new(mon), PokemonSprite.new]
+read = lambda do
+  icons[0].update
+  icons[1].update
+  icons[2].setPokemonBitmap(mon)
+  icons.map { |icon| icon.tone.gray }
+end
+alive = read.call
+mon.z_dead = true
+mon.hp = 0
+dead = read.call
+opened = [PokemonIconSprite.new(mon), PokemonBoxIcon.new(mon)]
+at_once = opened.map { |icon| icon.tone.gray }
+ZNuzlocke.revive(mon)
+back = read.call
+icons.concat(opened).each { |icon| icon.dispose }
+[alive, dead, at_once, back]
+"""
+
+
+def check_nuzlocke_grey(session: Session, result: CheckResult) -> None:
+    alive, dead, at_once, back = eval_json(session, GREY_SOURCE)
+    result.expect(
+        alive == back == [0, 0, 0] and dead == [255, 255, 255] and at_once == [255, 255],
+        f"its party icon, PC icon and large picture are grey while dead: alive {alive}, dead"
+        f" {dead}, drawn already dead {at_once}, revived {back}",
+    )
+
+
 def check_nuzlocke_fallen(session: Session, result: CheckResult) -> None:
     logged = len(log_lines(session, NUZLOCKE_FALLEN_LINE))
     read = eval_json(session, NUZLOCKE_FALLEN_SOURCE)
@@ -18012,6 +18088,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_outlived_set_up(session, result)
     check_nuzlocke_last_in_party(session, result)
     check_nuzlocke_fallen(session, result)
+    check_nuzlocke_grey(session, result)
     check_nuzlocke_field_moves(session, result)
     check_nuzlocke_event_changes(session, result)
     check_nuzlocke_form_drop(session, result)
@@ -23433,10 +23510,46 @@ begin
     [way, got, kept.all? { |item, move| $ItemData[item][ITEMMACHINE] == move }, pocket.all? { |slot| slot[1] == 1 }]
   end
   began.call(every)
+  gain = lambda do |way, item|
+    before = {}
+    $PokemonBag.pockets.each { |slots| (slots || []).each { |id, count| before[id] = count } }
+    ways[way].call(item)
+    got = []
+    $PokemonBag.pockets.each { |slots| (slots || []).each { |id, count| got.push(id) if count != before[id] } }
+    got
+  end
+  added = ZMoreMachines.items
+  r["added"] = [added.size, added.map { |item| name.call(item) }.uniq.size,
+                added.reject { |item| ZMachines.machine?(item) && PBItems.getName(item) == name.call(item).sub("TM", "MT") }.size,
+                added.include?(PBItems.maxValue)]
+  last = every[-1]
+  r["missing"] = ways.keys.sort.map do |way|
+    began.call([every[0..-2], added].flatten)
+    got = (1..25).map do
+      pocket.delete_if { |slot| slot[0] == last }
+      gain.call(way, every[2])
+    end
+    [way, got.all? { |items| items == [last] }]
+  end
+  r["past"] = ways.keys.sort.map do |way|
+    began.call(every)
+    before = taught.call
+    got = (0...25).map { |index| gain.call(way, every[index]) }.flatten
+    [way, got.size, got.uniq.size, got.all? { |item| ZMoreMachines.added?(item) },
+     got.map { |item| $ItemData[item][ITEMMACHINE] }.uniq.size,
+     got.all? { |item| $ItemData[item][ITEMMACHINE] > 0 && world.tm_moves[item] == $ItemData[item][ITEMMACHINE] &&
+                       pbResolveBitmap(pbItemIconFile(item)) },
+     taught.call == before]
+  end
+  began.call(every)
+  drawn = (1..{ball_draws}).map { ZMachines.in_ball(getConst(PBItems, :POTION)) }
+  r["normal"] = [drawn.select { |item| pbIsTechnicalMachine?(item) }.size, drawn.select { |item| every.include?(item) }.size]
+  began.call(ZMachines.all)
   before = taught.call
-  Kernel.pbReceiveItem(every[3])
-  10.times { Kernel.pbItemBall(every[5]) }
-  r["all"] = [taught.call == before, every.size]
+  spare = ways.keys.sort.map { |way| (1..10).map { gain.call(way, every[5]) }.flatten }
+  r["all"] = [taught.call == before, ZMachines.all.size,
+              spare.flatten.select { |item| pbIsTechnicalMachine?(item) || RandomizedChallenge.excluded_item?(item) }.size,
+              spare.map { |items| items.size }]
   began.call([])
   RandomizedChallenge.randomize_tm_moves([every[9]])
   shop = $ItemData[every[9]][ITEMMACHINE]
@@ -23459,7 +23572,10 @@ def check_machines(session: Session, result: CheckResult) -> None:
     result.expect(count == 1, f"{count} '{MACHINES_LINE}' log lines")
     if eval_json(session, "ZPackage.applied? && random_items_enabled?") is not True:
         raise CheckError("no game set up by the package with random items on is loaded")
-    read = eval_json(session, with_own_aside(MACHINES_SOURCE))
+    more = len(log_lines(session, MORE_MACHINES_LINE))
+    result.expect(more == 1, f"{more} '{MORE_MACHINES_LINE}' log lines")
+    source = MACHINES_SOURCE.replace("{ball_draws}", str(MACHINES_BALL_DRAWS))
+    read = eval_json(session, with_own_aside(source))
     for way, got, kept, single in read["found"]:
         new = [machine for found in got for machine in found]
         names = [name for name, _, _ in new]
@@ -23476,8 +23592,32 @@ def check_machines(session: Session, result: CheckResult) -> None:
             all(move == stored for _, move, stored in new), "their moves kept in the save"
         )
         result.expect(kept and single, f"the 40 TMs owned before keep their moves: {kept}")
-    kept, size = read["all"]
-    result.expect(kept, f"with all {size} TMs owned, finding more changes no move")
+    size, names, wrong, within = read["added"]
+    result.expect(
+        size == names and size > 0 and not wrong and not within,
+        f"{size} TMs added past Z's own, {names} names, {wrong} not a TM named as its number",
+    )
+    for way, always in read["missing"]:
+        result.expect(always, f"with one TM lacking, 25 TMs found by {way} are always that one")
+    for way, found, distinct, all_added, moves, sound, same in read["past"]:
+        result.expect(
+            found == distinct == moves == 25 and all_added and sound and same,
+            f"with Z's own TMs all owned, 25 TMs found by {way}: {distinct} added ones, {moves} "
+            f"moves, each kept in the save and with an icon: {sound}, the owned ones' kept: {same}",
+        )
+    machines, repeated = read["normal"]
+    low, high = MACHINES_BALL_SHARE
+    result.expect(
+        low <= machines / MACHINES_BALL_DRAWS <= high and repeated == 0,
+        f"with Z's own TMs all owned, {machines} of {MACHINES_BALL_DRAWS} other item balls give a "
+        f"TM, {repeated} of them owned",
+    )
+    kept, size, refused, given = read["all"]
+    result.expect(
+        kept and refused == 0 and given == [10, 10],
+        f"with all {size} TMs owned, a TM found is another item ({given} given, {refused} of them "
+        f"a TM or a banned item) and no move changes: {kept}",
+    )
     name, same, held = read["shop"]
     result.expect(
         same and held == 1, f"{name}, its move already drawn by a shop, keeps it once found: {same}"
@@ -25714,12 +25854,8 @@ def check_rewards_tm(result: CheckResult, read: dict[str, Any]) -> None:
     item, listed, label = REWARDS_TM
     machines, candidates, not_tms, unrandomizable, held, listed_read = read["tm_pool"]
     result.expect(
-        machines > 0
-        and 0 < candidates <= machines
-        and not not_tms
-        and not unrandomizable
-        and not held,
-        f"{candidates} of the {machines} TMs listed in items.dat drawable: none an HM or other "
+        machines > 0 and 0 < candidates and not not_tms and not unrandomizable and not held,
+        f"{candidates} TMs drawable, of the {machines} items.dat lists and those added: none an HM or other "
         f"{not_tms}, none unrandomizable ({unrandomizable}), none held ({held})",
     )
     result.expect(listed_read == listed, f"{item} lists {listed_read} in items.dat")
@@ -29133,6 +29269,75 @@ def check_gift_items(session: Session, result: CheckResult, actions: list[str]) 
         )
 
 
+GIFT_MACHINES_ASIDE = """
+pocket = $PokemonBag.pockets[pbGetPocket(getConst(PBItems, :TM24))]
+global = $PokemonGlobal
+$z_check_machines = [pocket.map { |slot| slot.dup }, (global.tm_moves || {}).dup, (global.given_tm_moves || []).dup]
+pocket.clear
+held = getConst(PBItems, :TM24)
+$PokemonBag.pbStoreItem(held, 1)
+ZMachines.teach_move(held, getConst(PBMoves, :SPLASH))
+true
+"""
+GIFT_MACHINES_HELD = """
+$PokemonBag.pockets[pbGetPocket(getConst(PBItems, :TM24))].map do |item, count|
+  [getConstantName(PBItems, item), count, getConstantName(PBMoves, $ItemData[item][ITEMMACHINE])]
+end
+"""
+GIFT_MACHINES_BACK = """
+if $z_check_machines
+  $PokemonBag.pockets[pbGetPocket(getConst(PBItems, :TM24))].replace($z_check_machines[0])
+  $PokemonGlobal.tm_moves = $z_check_machines[1]
+  $PokemonGlobal.given_tm_moves = $z_check_machines[2]
+  ZBosses.teach_machines
+  $z_check_machines = nil
+end
+true
+"""
+
+
+def check_gift_machines(session: Session, result: CheckResult, actions: list[str]) -> None:
+    eval_json(session, GIFT_MACHINES_ASIDE)
+    try:
+        for label, wanted, move, name in (
+            ("machine-move", "TM24", "FLAMETHROWER", "Lanzallamas"),
+            ("machine-listed", "TM24", None, "Rayo"),
+            ("machine-added", "TM200", "ICEBEAM", "Rayo Hielo"),
+        ):
+            before = eval_json(session, GIFT_MACHINES_HELD)
+            gift = item_gift(wanted, wanted, 1) | ({"move": move} if move else {})
+            given = give(session, gift, label, actions)
+            gained = [row for row in eval_json(session, GIFT_MACHINES_HELD) if row not in before]
+            notice = given["status"]["notices"][-1]
+            result.expect(
+                given["reported"]
+                and len(gained) == 1
+                and gained[0][0] != "TM24"
+                and (wanted == "TM24" or gained[0][0] == wanted)
+                and gained[0][1:] == [1, move or "THUNDERBOLT"]
+                and given["data"].get("item") == gained[0][0]
+                and notice.endswith(f"({name}).")
+                and ["TM24", 1, "SPLASH"] in before,
+                f"{wanted} with {move or 'its listed move'} given with TM24 held: the Bag gains "
+                f"{gained}, TM24 keeps SPLASH, {notice!r}, the site's event {given['data']}",
+            )
+        again = give(
+            session,
+            item_gift("TM58", "MT58", 1) | {"move": "FLAMETHROWER"},
+            "machine-again",
+            actions,
+        )
+        row = again["row"]
+        result.expect(
+            row.get("outcome") == "unapplied"
+            and row.get("failure") == "a TM of theirs already teaches that move"
+            and len(eval_json(session, GIFT_MACHINES_HELD)) == 4,
+            f"a move they already have on a TM: {row.get('outcome')}, {row.get('failure')}",
+        )
+    finally:
+        eval_json(session, GIFT_MACHINES_BACK)
+
+
 def check_gift_picked(session: Session, result: CheckResult, actions: list[str]) -> None:
     given = give(
         session,
@@ -29387,6 +29592,7 @@ def check_admin_gifts(session: Session, result: CheckResult) -> None:
         eval_json(session, GIFT_SETUP_SOURCE % GIFT_NAME)
         eval_json(session, GIFT_BAG_SOURCE % json.dumps(["POTION"]))
         check_gift_items(session, result, actions)
+        check_gift_machines(session, result, actions)
         check_gift_picked(session, result, actions)
         check_gift_blank(session, result, actions)
         check_gift_room(session, result, actions)

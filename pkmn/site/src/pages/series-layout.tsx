@@ -1,5 +1,5 @@
 import { Link, Outlet, useParams } from "@tanstack/react-router";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Cartridge } from "@/components/cartridge";
 import { buttonClass } from "@/components/controls";
 import { readPage } from "@/components/page";
@@ -23,6 +23,7 @@ const t = messages({
     failed: "Something went wrong",
     download: "Download",
     items: "Items",
+    changelog: "What's new",
     overview: "Overview",
     rules: "Rules",
     league: "League",
@@ -33,6 +34,7 @@ const t = messages({
     failed: "Algo ha fallado",
     download: "Descargar",
     items: "Objetos",
+    changelog: "Novedades",
     overview: "Resumen",
     rules: "Reglas",
     league: "Liga",
@@ -41,7 +43,9 @@ const t = messages({
   },
 });
 
-type HeaderSeries = SeriesBanner & Pick<Series, "hasRules" | "canDownload" | "itemMaps">;
+const Changelog = lazy(() => import("@/series/changelog").then((m) => ({ default: m.Changelog })));
+
+type HeaderSeries = SeriesBanner & Pick<Series, "hasRules" | "canDownload" | "changelog" | "itemMaps">;
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
@@ -92,7 +96,7 @@ function SeriesPages({ number }: { number: string }) {
   const { data: session } = authClient.useSession();
   const rounds = series?.milestones.some((m) => m.mark === "round") ?? false;
   const { league, gone, setPage } = useLeague(Number(number), series ? rounds : !error);
-  const shown: HeaderSeries | null = series ?? (error && rules ? { ...rules, game: rules.game?.name ?? null, hasRules: true, canDownload: false, itemMaps: false } : null);
+  const shown: HeaderSeries | null = series ?? (error && rules ? { ...rules, game: rules.game?.name ?? null, hasRules: true, canDownload: false, changelog: null, itemMaps: false } : null);
 
   return (
     <SeriesContext
@@ -128,6 +132,7 @@ function SeriesHeader({ series, overview, rounds, podium }: { series: HeaderSeri
   const desktop = useMediaQuery("(min-width: 40rem)");
   const [download, setDownload] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [news, setNews] = useState(false);
   const [first, ...rest] = (series.game ?? "").split(" + ");
   const params = { number: String(series.number) };
   const tabs = series.hasRules || rounds;
@@ -184,6 +189,17 @@ function SeriesHeader({ series, overview, rounds, podium }: { series: HeaderSeri
                 <PixelIcon name="ball" className="size-4" />
                 {t.items}
               </Link>
+            )}
+            {series.changelog !== null && (
+              <button type="button" aria-haspopup="dialog" onClick={() => setNews(true)} className={cn(buttonClass, look.button)}>
+                <PixelIcon name="menu" className="size-4" />
+                {t.changelog}
+              </button>
+            )}
+            {news && series.changelog !== null && (
+              <Suspense>
+                <Changelog version={series.changelog} open onOpenChange={setNews} />
+              </Suspense>
             )}
           </div>
         )}

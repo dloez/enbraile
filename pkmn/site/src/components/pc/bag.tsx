@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useGameIcons, type GameIcons } from "@/lib/item-icons";
 import { money as formatMoney } from "@/lib/records";
 import { messages } from "../../../shared/i18n";
+import { Z_TYPE_DISCS } from "../../../shared/items";
 
 const t = messages({
   en: {
@@ -118,15 +119,16 @@ export function ItemIcon({ item, scale = 1 }: { item: BagItem; scale?: 1 | 2 | 3
   );
 }
 
-export function GameItemIcon({ item }: { item: string }) {
+export function GameItemIcon({ item, scale = 1 }: { item: string; scale?: 1 | 3 }) {
   const icons = useGameIcons();
   const at = icons?.at[item];
-  return <span className="grid size-6 flex-none place-items-center overflow-hidden">{icons && at && <GameSprite icons={icons} at={at} scale={1} />}</span>;
+  return <span className={cn("grid flex-none place-items-center overflow-hidden", scale === 3 ? "size-18" : "size-6")}>{icons && at && <GameSprite icons={icons} at={at} scale={scale} />}</span>;
 }
 
-function TmIcon({ type, className }: { type: string | null; className?: string }) {
+export function TmIcon({ type, className }: { type: string | null; className?: string }) {
   const icons = useGameIcons();
-  const at = icons && type ? icons.at[`machine_${type.toUpperCase()}`] : undefined;
+  const named = type?.toUpperCase() ?? "";
+  const at = icons ? (icons.at[`machine_${named}`] ?? icons.at[Z_TYPE_DISCS[named] ?? ""]) : undefined;
   if (icons && at) return <GameSprite icons={icons} at={at} scale={3} />;
   return <TmDisc type={type} className={className} />;
 }

@@ -76,6 +76,7 @@ const t = messages({
     noFainted: "No fainted Pokémon to revive",
     revive: "Revive",
     reason: "Reason",
+    reasonNeeded: "Needed to revive, give or send anything",
     gift: "Gift",
     lockedTeam: "Locked team",
     waiting: "Waiting",
@@ -144,6 +145,7 @@ const t = messages({
     noFainted: "No hay Pokémon caídos que reanimar",
     revive: "Reanimar",
     reason: "Motivo",
+    reasonNeeded: "Hace falta para revivir, dar o enviar algo",
     gift: "Regalo",
     lockedTeam: "Equipo bloqueado",
     waiting: "En espera",
@@ -327,7 +329,7 @@ function ActionsSection({ loaded, path, busy, onAct }: { loaded: AdminGame; path
       <p className="m-0 text-[0.8125rem] text-subtle sm:text-sm">{t.actionsNote}</p>
       <label className="flex flex-col gap-1.5 text-sm font-bold text-muted-foreground">
         {t.reason}
-        <input value={reason} maxLength={ACTION_REASON_MAX} onChange={(event) => setReason(event.target.value)} className={`${fieldClass} w-full`} />
+        <input value={reason} placeholder={t.reasonNeeded} maxLength={ACTION_REASON_MAX} onChange={(event) => setReason(event.target.value)} className={`${fieldClass} w-full`} />
       </label>
       {loaded.fainted.length === 0 ? (
         <div className="flex min-h-15 items-center justify-center rounded-xl border-3 border-dashed font-heading text-2xl text-muted-foreground sm:min-h-18 sm:text-[1.625rem]">{t.noFainted}</div>
@@ -358,7 +360,7 @@ function ActionsSection({ loaded, path, busy, onAct }: { loaded: AdminGame; path
           })}
         </ul>
       )}
-      <GiftForms path={path} busy={busy || !said} onGive={(gift) => act({ ...gift, reason: said })} />
+      <GiftForms path={path} busy={busy} unsaid={!said} onGive={(gift) => act({ ...gift, reason: said })} />
       {loaded.actions.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {loaded.actions.map((action) => (

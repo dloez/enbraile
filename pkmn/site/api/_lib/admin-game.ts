@@ -1,12 +1,15 @@
 import { and, desc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { TOURNAMENT_PC_KIND, deathData, UNFINISHED_KIND, unfinishedData } from "../../shared/feed.js";
+import type { GameEntry } from "../../shared/game-dex.js";
 import { isKeptOut } from "../../shared/league.js";
+import { zBuild } from "../../shared/games.js";
 import { undoneBySave } from "../../shared/older-save.js";
-import { type ActionGift, type AdminGame, type GameActionInput, type GameFlag, gameActionInput, type GiftCatalogue } from "../../shared/sync.js";
+import { type ActionGift, type AdminGame, type GameActionInput, type GameFlag, gameActionInput, type GiftCatalogue, type GiftDraw, giftDrawKind, SYNC_GEN } from "../../shared/sync.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, type Reader, write } from "./db.js";
+import { badgesOf, drawGift, TAUGHT_PACKAGE, taughtMachine } from "./gift-draw.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
 import { lastReset } from "./restart.js";
@@ -25,6 +28,10 @@ const t = says({
     waiting: "A revive of that Pokémon already waits for the game",
     notHeld: "This series' game does not hold what you want to give",
     finished: "This series is finished: the game takes nothing more from the site",
+    oldPackage: `The player's game does not run package v${TAUGHT_PACKAGE} yet, which a TM with a chosen move needs`,
+    noDraw: "The site cannot draw gifts for this series' game",
+    notSynced: "The player's game has not synced yet, so the site does not know their badges or their bag",
+    nothingLeft: "Nothing is left to draw for this player",
   },
   es: {
     noSeries: "Esa serie no existe",
@@ -35,6 +42,10 @@ const t = says({
     waiting: "Ya hay una reanimación de ese Pokémon esperando al juego",
     notHeld: "El juego de esta serie no tiene lo que quieres dar",
     finished: "Esta serie ha terminado: el juego ya no recibe nada del sitio",
+    oldPackage: `El juego del jugador aún no usa el paquete v${TAUGHT_PACKAGE}, que hace falta para una MT con un movimiento elegido`,
+    noDraw: "El sitio no puede sortear regalos para el juego de esta serie",
+    notSynced: "El juego del jugador aún no se ha sincronizado, así que el sitio no conoce sus medallas ni su mochila",
+    nothingLeft: "No queda nada que sortear para este jugador",
   },
 });
 
@@ -196,8 +207,8 @@ adminGame.get("/:id/players/:player/game", async (c) => {
 });
 
 async function catalogueOf(seriesId: string): Promise<GiftCatalogue> {
-  const [row] = await db.select({ game: series.gameId, items: game.items, dex: game.dex }).from(series).leftJoin(game, eq(game.id, series.gameId)).where(eq(series.id, seriesId));
-  return { game: row?.game ?? null, items: row?.items ?? [], dex: row?.dex ?? null };
+  const [row] = await db.select({ game: series.gameId, items: game.items, dex: game.dex, build: game.baseBuild }).from(series).leftJoin(game, eq(game.id, series.gameId)).where(eq(series.id, seriesId));
+  return { game: row?.game ?? null, items: row?.items ?? [], dex: row?.dex ?? null, draws: zBuild(row?.build ?? null) };
 }
 
 adminGame.get("/:id/players/:player/game/gifts", async (c) => {
@@ -206,12 +217,42 @@ adminGame.get("/:id/players/:player/game/gifts", async (c) => {
   return c.json(await catalogueOf(where.series.id));
 });
 
-type Refusal = "notFainted" | "waiting" | "notHeld" | "finished";
+adminGame.get("/:id/players/:player/game/draw/:kind", async (c) => {
+  const where = await found(c);
+  if (where instanceof Response) return where;
+  const kind = giftDrawKind.safeParse(c.req.param("kind"));
+  if (!kind.success) return c.json({ error: t(c).notAction }, 400);
+  const { items, dex, draws } = await catalogueOf(where.series.id);
+  const settings = (await heldOf(where.series.id))?.settings;
+  if (!draws || !settings) return c.json({ error: t(c).noDraw }, 409);
+  const mine = and(eq(playerState.seriesId, where.series.id), eq(playerState.userId, where.player.id));
+  const [held] = await db.select({ state: playerState.state, stateAt: playerState.stateAt, package: playerState.packageVersion }).from(playerState).where(mine);
+  if (!held) return c.json({ error: t(c).notSynced }, 409);
+  if (kind.data === "tm" && (held.package ?? 0) < TAUGHT_PACKAGE) return c.json({ error: t(c).oldPackage }, 409);
+  const queued = await db
+    .select({ kind: gameAction.kind, personalId: gameAction.personalId, outcome: gameAction.outcome, closedAt: gameAction.closedAt, gift: gameAction.gift })
+    .from(gameAction)
+    .where(and(eq(gameAction.seriesId, where.series.id), eq(gameAction.userId, where.player.id), eq(gameAction.kind, "giftItem")));
+  const given = queued.flatMap(({ gift, ...action }) => (gift?.kind === "giftItem" && gift.item.move && (action.outcome === null || notInState(action, held.stateAt)) ? [{ item: gift.item.item, move: gift.item.move }] : []));
+  const { dexFor } = await import("../../shared/dex.js");
+  const moves = dexFor(SYNC_GEN).moves;
+  const moveId = (move: GameEntry) => moves.get(move.nameEn ?? move.id).id;
+  const gift = drawGift(kind.data, { items, dex, state: held.state, package: held.package, windows: settings.windows, catchMax: settings.catchMax, given, moveId });
+  if (!gift) return c.json({ error: t(c).nothingLeft }, 409);
+  return c.json({ gift, badges: badgesOf(held.state) } satisfies GiftDraw);
+});
+
+type Refusal = "notFainted" | "waiting" | "notHeld" | "finished" | "oldPackage";
 
 type Wanted = Pick<typeof gameAction.$inferInsert, "personalId" | "pokemon" | "gift">;
 
-function giftOf(input: Exclude<GameActionInput, { kind: "revive" }>, { items, dex }: GiftCatalogue): ActionGift | null {
+function giftOf(input: Exclude<GameActionInput, { kind: "revive" }>, { items, dex, draws }: GiftCatalogue): ActionGift | null {
   if (input.kind === "giftItem") {
+    if (input.move !== undefined) {
+      const move = draws ? dex?.moves.find((entry) => entry.id === input.move) : undefined;
+      const machine = move && taughtMachine(items, input.item, move);
+      return machine ? { kind: input.kind, item: machine, count: 1, move: input.move } : null;
+    }
     const item = items.find((entry) => entry.item === input.item);
     return item ? { kind: input.kind, item, count: input.count } : null;
   }
@@ -240,7 +281,7 @@ function reviveOf(tx: Reader, where: Found, personalId: number): Wanted | Refusa
   return asked.some((action) => action.outcome === null) ? "waiting" : { personalId, pokemon: { species: mon.species, nickname: mon.nickname, level: mon.level } };
 }
 
-const REFUSED = { notFainted: 404, waiting: 409, notHeld: 404, finished: 409 } as const satisfies Record<Refusal, number>;
+const REFUSED = { notFainted: 404, waiting: 409, notHeld: 404, finished: 409, oldPackage: 409 } as const satisfies Record<Refusal, number>;
 
 adminGame.post("/:id/players/:player/game/actions", async (c) => {
   const where = await found(c);
@@ -252,6 +293,10 @@ adminGame.post("/:id/players/:player/game/actions", async (c) => {
   const gift = input.kind === "revive" ? null : giftOf(input, await catalogueOf(where.series.id));
   const refused = write((tx): Refusal | null => {
     if (tx.select({ state: series.state }).from(series).where(eq(series.id, where.series.id)).get()?.state === "finished") return "finished";
+    if (input.kind === "giftItem" && input.move !== undefined && gift) {
+      const mine = and(eq(playerState.seriesId, where.series.id), eq(playerState.userId, where.player.id));
+      if ((tx.select({ package: playerState.packageVersion }).from(playerState).where(mine).get()?.package ?? 0) < TAUGHT_PACKAGE) return "oldPackage";
+    }
     const wanted = input.kind === "revive" ? reviveOf(tx, where, input.personalId) : gift ? { gift } : "notHeld";
     if (typeof wanted === "string") return wanted;
     tx.insert(gameAction)

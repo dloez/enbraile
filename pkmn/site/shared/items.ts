@@ -21,6 +21,8 @@ export function fightPocketsOf(baseBuild: string | null): readonly number[] {
   return zBuild(baseBuild) ? Z_FIGHT_POCKETS : FIGHT_POCKETS;
 }
 
+export const Z_TYPE_DISCS: Readonly<Record<string, string>> = { BUG: "TM21", DARK: "TM12", DRAGON: "TM02", ELECTRIC: "TM24", FAIRY: "TM68", FIGHTING: "TM08", FIRE: "TM11", FLYING: "TM23", GHOST: "TM30", GRASS: "TM22", GROUND: "TM78", ICE: "TM01", NORMAL: "TM17", POISON: "TM36", PSYCHIC: "TM03", ROCK: "TM10", STEEL: "TM56", WATER: "TM09" };
+
 export const BERRY_POCKET = 5;
 
 export const itemIcons = z.object({

@@ -1,21 +1,40 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dex } from "@pkmn/dex";
 import { knownSpriteOfName } from "@/analysis/sprite";
 import { ComboField } from "@/components/combo-field";
-import { GameItemIcon } from "@/components/pc/bag";
+import { Segmented } from "@/components/controls";
+import { GameItemIcon, TmIcon } from "@/components/pc/bag";
 import { MonSprite } from "@/components/pc/mon-sprite";
+import { CategoryTag, TypeTag } from "@/components/pc/summary";
 import { SelectField } from "@/components/select-field";
 import { buttonVariants } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { GameIconsProvider } from "@/lib/item-icons";
+import { cn } from "@/lib/utils";
 import { dexName } from "../../shared/dex-text";
 import { type GameEntry, gameEntryLabel, type GameForm } from "../../shared/game-dex";
 import { messages } from "../../shared/i18n";
 import { gameItemLabel } from "../../shared/items";
-import { type ActionGift, GAME_NATURES, type GameActionInput, GIFT_COUNT_MAX, type GiftCatalogue, giftCatalogue, LEVEL_MAX, MOVES_MAX } from "../../shared/sync";
+import { type ActionGift, GAME_NATURES, type GameActionInput, GIFT_COUNT_MAX, GIFT_DRAW_KINDS, type GiftCatalogue, giftCatalogue, type GiftDraw, giftDraw, type GiftDrawKind, LEVEL_MAX, MOVES_MAX } from "../../shared/sync";
 
 const t = messages({
   en: {
+    random: "Random gift",
+    drawKind: "What to draw",
+    kinds: { pokemon: "Pokémon", item: "Item ball", tm: "TM" } satisfies Record<GiftDrawKind, string>,
+    draw: "Draw",
+    again: "Draw again",
+    send: "Send",
+    sendDrawn: "Send the drawn gift",
+    unsaid: "Write a reason first",
+    drawnAt: (badges: number) => `Drawn for ${badges === 1 ? "1 badge" : `${badges} badges`}`,
+    randomNote: {
+      pokemon: "From the base stat totals the player's badges open, as a wild Pokémon is. The game decides the rest.",
+      item: "What an item ball can hold, a TM about one time in four. A TM is always one the player lacks.",
+      tm: "A TM the player lacks, with a move none of theirs teaches. If they find that number first, the game puts the move on another.",
+    } satisfies Record<GiftDrawKind, string>,
+    power: "Pow",
+    accuracy: "Acc",
     item: "Give an item",
     pokemon: "Give a Pokémon",
     egg: "Give an egg",
@@ -46,6 +65,22 @@ const t = messages({
     lv: (n: number) => `Lv ${n}`,
   },
   es: {
+    random: "Regalo aleatorio",
+    drawKind: "Qué sortear",
+    kinds: { pokemon: "Pokémon", item: "Objeto del suelo", tm: "MT" },
+    draw: "Sortear",
+    again: "Sortear otra vez",
+    send: "Enviar",
+    sendDrawn: "Enviar el regalo sorteado",
+    unsaid: "Escribe antes el motivo",
+    drawnAt: (badges: number) => `Sorteado para ${badges === 1 ? "1 medalla" : `${badges} medallas`}`,
+    randomNote: {
+      pokemon: "De las estadísticas base que abren las medallas del jugador, como un Pokémon salvaje. El resto lo decide el juego.",
+      item: "Lo que puede haber en una ball del suelo, una MT una de cada cuatro veces. La MT es siempre una que no tiene.",
+      tm: "Una MT que el jugador no tiene, con un movimiento que no enseña ninguna de las suyas. Si encuentra antes ese número, el juego pone el movimiento en otra.",
+    },
+    power: "Pot",
+    accuracy: "Prec",
     item: "Dar un objeto",
     pokemon: "Dar un Pokémon",
     egg: "Dar un huevo",
@@ -138,6 +173,133 @@ function GiftBox({ title, empty, children }: { title: string; empty: string | nu
       <h3 className="m-0 font-heading text-2xl leading-none font-normal">{title}</h3>
       {empty ? <p className="m-0 text-sm text-muted-foreground">{empty}</p> : children}
     </div>
+  );
+}
+
+function DrawnThing({ gift, level, onLevel }: { gift: ActionGift; level: string; onLevel: (level: string) => void }) {
+  if (gift.kind === "giftEgg") return null;
+  if (gift.kind === "giftPokemon") {
+    const name = knownSpriteOfName(gift.form.showdown ?? gift.species.name);
+    const types = Dex.species.get(gift.form.showdown ?? gift.species.name).types;
+    return (
+      <>
+        <MonSprite mon={{ sprite: name }} className="size-20 flex-none" />
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="font-heading text-[1.875rem] leading-none">{gift.form.form === 0 ? gift.species.name : `${gift.species.name} (${formLabel(gift.form)})`}</span>
+          <span className="flex flex-wrap gap-1.5">
+            {types.map((type) => (
+              <TypeTag key={type} type={type} />
+            ))}
+          </span>
+        </span>
+        <NumberInput label={t.level} value={level} max={LEVEL_MAX} onChange={onLevel} />
+      </>
+    );
+  }
+  const move = gift.move ? Dex.forGen(7).moves.get(gift.item.moveNameEn ?? gift.move) : null;
+  return (
+    <>
+      <span className="grid size-20 flex-none place-items-center">
+        {move ? (
+          <TmIcon type={move.type} className="size-14" />
+        ) : (
+          <GameItemIcon item={gift.item.item} scale={3} />
+        )}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="font-heading text-[1.875rem] leading-none">{giftLabel(gift)}</span>
+        {move && (
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <TypeTag type={move.type} />
+            <CategoryTag category={move.category} className="text-xl leading-normal" />
+            <span className="font-heading text-xl text-muted-foreground">
+              {t.power} <span className="text-foreground">{move.basePower || "—"}</span>
+            </span>
+            <span className="font-heading text-xl text-muted-foreground">
+              {t.accuracy} <span className="text-foreground">{move.accuracy === true ? "—" : move.accuracy}</span>
+            </span>
+          </span>
+        )}
+      </span>
+    </>
+  );
+}
+
+function sentGift(gift: ActionGift, level: number): Gift {
+  if (gift.kind === "giftEgg") return gift;
+  if (gift.kind === "giftItem") return { ...gift, item: gift.item.item };
+  return { ...gift, species: gift.species.id, form: gift.form.form, level, ability: gift.ability?.id ?? null, moves: gift.moves.map((move) => move.id) };
+}
+
+function RandomGift({ path, busy, unsaid, onGive }: { path: string; busy: boolean; unsaid: boolean; onGive: Give }) {
+  const [kind, setKind] = useState<GiftDrawKind>("pokemon");
+  const [drawn, setDrawn] = useState<GiftDraw | null>(null);
+  const [level, setLevel] = useState("");
+  const [drawing, setDrawing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const asked = useRef(0);
+  const sent = wholeIn(level, LEVEL_MAX) ?? (drawn?.gift.kind === "giftPokemon" ? null : 1);
+  function forget() {
+    asked.current += 1;
+    setDrawn(null);
+    setError(null);
+    setDrawing(false);
+  }
+  async function draw() {
+    const mine = ++asked.current;
+    setDrawing(true);
+    setError(null);
+    try {
+      const next = await api(`${path}/draw/${kind}`, giftDraw);
+      if (mine !== asked.current) return;
+      setDrawn(next);
+      setLevel(next.gift.kind === "giftPokemon" ? String(next.gift.level) : "");
+    } catch (caught) {
+      if (mine !== asked.current) return;
+      setDrawn(null);
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
+    setDrawing(false);
+  }
+  async function send() {
+    if (drawn && sent !== null && (await onGive(sentGift(drawn.gift, sent)))) forget();
+  }
+  return (
+    <GiftBox title={t.random} empty={null}>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <Segmented
+          label={t.drawKind}
+          options={GIFT_DRAW_KINDS.map((value) => ({ value, label: t.kinds[value] }))}
+          value={kind}
+          onChange={(next) => {
+            setKind(next);
+            forget();
+          }}
+        />
+        <button type="button" disabled={drawing} onClick={() => void draw()} className={buttonVariants({ className: "min-w-36 px-4 text-[1.3125rem]" })}>
+          {drawn ? t.again : t.draw}
+        </button>
+      </div>
+      <p className="m-0 text-[0.8125rem] text-subtle">{t.randomNote[kind]}</p>
+      {error && (
+        <p role="alert" className="m-0 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {drawn && (
+        <div aria-live="polite" className="flex flex-col gap-3 rounded-xl border-2 border-cell-hi bg-ink p-3 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            <DrawnThing gift={drawn.gift} level={level} onLevel={setLevel} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <button type="button" disabled={busy || unsaid || drawing || sent === null} onClick={() => void send()} aria-label={t.sendDrawn} className={buttonVariants({ variant: "go", className: "min-w-36 px-4 text-[1.3125rem]" })}>
+              {t.send}
+            </button>
+            <span className={cn("text-center text-xs font-bold", unsaid ? "text-warning" : "text-muted-foreground")}>{unsaid ? t.unsaid : t.drawnAt(drawn.badges)}</span>
+          </div>
+        </div>
+      )}
+    </GiftBox>
   );
 }
 
@@ -252,7 +414,8 @@ function GivePokemon({ dex, busy, onGive }: { dex: GiftCatalogue["dex"]; busy: b
   );
 }
 
-export function GiftForms({ path, busy, onGive }: { path: string; busy: boolean; onGive: Give }) {
+export function GiftForms({ path, busy: acting, unsaid, onGive }: { path: string; busy: boolean; unsaid: boolean; onGive: Give }) {
+  const busy = acting || unsaid;
   const [catalogue, setCatalogue] = useState<GiftCatalogue | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -276,6 +439,7 @@ export function GiftForms({ path, busy, onGive }: { path: string; busy: boolean;
   if (!catalogue) return null;
   return (
     <GameIconsProvider game={catalogue.game}>
+      {catalogue.draws && <RandomGift key={path} path={path} busy={acting} unsaid={unsaid} onGive={onGive} />}
       <GiveItem catalogue={catalogue} busy={busy} onGive={onGive} />
       <GiveEgg busy={busy} onGive={onGive} />
       <GivePokemon dex={catalogue.dex} busy={busy} onGive={onGive} />

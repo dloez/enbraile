@@ -193,6 +193,7 @@ export const seriesPage = seriesBanner.extend({
   milestones: z.array(milestone),
   trainers: z.array(trainer),
   canDownload: z.boolean(),
+  changelog: z.int().positive().nullable(),
   itemMaps: z.boolean(),
 });
 

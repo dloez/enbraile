@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import * as z from "zod";
 import { actionOf, countedDeath, FEED_KINDS, FEED_PAGE, feedCursor, SESSION_GAP_MS, SHINY_MATCH_MS, feedEvent, type FeedPost, type FeedReply, type Foe, type GroupedPost, type PcLink, olderThan, postsOf, REACTIONS, type Reaction, reactionInput, sessionsOf, type StoredEvent, tradedShinies } from "../../shared/feed.js";
 import { streamSSE } from "hono/streaming";
+import type { GameItem } from "../../shared/items.js";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { liveMarks, type Marks, onLiveChange } from "./feed-stream.js";
@@ -11,6 +12,11 @@ import { feedReaction, game, gameAction, milestone, save, series, seriesEvent, s
 import { replayUrl } from "./battle-replays.js";
 import { WILD_SIDE } from "../../shared/fight-replay.js";
 import { seriesShown, type Viewer, viewer } from "./series-data.js";
+
+function givenItem(given: GameItem | undefined, event: StoredEvent["event"]): GameItem | null {
+  if (!given || event.kind !== "giftItem" || event.data.item === given.item) return given ?? null;
+  return { ...given, item: event.data.item, name: event.data.name, nameEn: given.move ? event.data.item : undefined };
+}
 
 const t = says({
   en: {
@@ -295,7 +301,7 @@ feed.get("/", async (c) => {
       correction: post.correction ? { by: post.correction.by ? nameOf(post.correction.by) : "?" } : null,
       admin: action === null ? null : nameOf(actors.get(action) ?? ""),
       reason: (action !== null && reasons.get(action)) || null,
-      item: (action !== null && items.get(action)) || null,
+      item: givenItem(action === null ? undefined : items.get(action), first.event),
     };
   });
   const newestEvent = events.reduce<StoredEvent | null>((held, event) => (!held || event.at > held.at ? event : held), null);

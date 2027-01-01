@@ -25,9 +25,9 @@ What each `z check` of series 2's package looks at and what it needs to run. The
 | `screens` | What each screen draws ([What the Screens Show](../explanation/official-gen7-data.md#what-the-screens-show)) |
 | `evolutions` | Every evolution against the official data and the windows, and the nine by a known move at their levels |
 | `random-pools` | Random abilities, level-up moves and TM moves are all official |
-| `random-items` | The items random draws must leave out, and the mints they keep |
+| `random-items` | The items random draws must leave out, the mints they keep, and that the site's random gifts draw from the game's own pools (`shared/z-draws.ts`) |
 | `advanced-dex` | The Advanced Pokédex shows the run's abilities and allowed evolutions |
-| `found-tms` | A found TM is one the player lacks, with a move of its own |
+| `found-tms` | A found TM is one the player lacks, with a move of its own, with one of Z's lacking, with none and with every added one had too |
 | `texts` | The package's texts are the ones shown, and fit their boxes |
 | `held-items` | The held items in the state sent to the site |
 | `abilities` | Abilities and move effects in battles built in memory ([Z's Own Effects](../explanation/official-gen7-data.md#zs-own-effects)) |

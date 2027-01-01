@@ -141,11 +141,7 @@ module ZRewards
   end
 
   def self.tm_candidates
-    @machines.keys.select do |item|
-      name = PBItems.getName(item)
-      name && name != "" && pbIsTechnicalMachine?(item) && !RandomizedChallenge::UNRANDOMIZABLE_TMS.include?(item) &&
-        $PokemonBag.pbQuantity(item) == 0
-    end.sort
+    ZMachines.unowned.sort
   end
 
   def self.tm_pick(key)

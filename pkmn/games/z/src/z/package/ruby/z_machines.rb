@@ -25,19 +25,28 @@ module ZMachines
   end
 
   def self.unowned
-    (1..PBItems.maxValue).select do |item|
+    all.reject { |item| owned?(item) }
+  end
+
+  def self.all
+    listed = (1..PBItems.maxValue).select do |item|
       name = PBItems.getName(item)
-      name && name != "" && machine?(item) && !owned?(item)
+      name && name != "" && machine?(item)
     end
+    listed.concat(ZMoreMachines.items)
+  end
+
+  def self.lacking
+    others = unowned
+    others[rand(others.size)] unless others.empty?
   end
 
   def self.found(item)
     id = item_id(item)
     return item unless on? && machine?(id)
     if owned?(id)
-      others = unowned
-      return id if others.empty?
-      other = others[rand(others.size)]
+      other = lacking
+      return random_items_enabled? ? RandomizedChallenge.random_item(false, true) : id unless other
       ZPackage.log("found #{getConstantName(PBItems, id)} already owned, given as #{getConstantName(PBItems, other)}")
       id = other
     end
@@ -50,6 +59,19 @@ module ZMachines
     $PokemonGlobal.tm_moves ||= {}
     $PokemonGlobal.tm_moves[item] ||= draw
     $ItemData[item][ITEMMACHINE] = $PokemonGlobal.tm_moves[item]
+  end
+
+  def self.teach_move(item, move)
+    ($PokemonGlobal.tm_moves ||= {})[item] = move
+    ($PokemonGlobal.given_tm_moves ||= []).push(move)
+    $ItemData[item][ITEMMACHINE] = move
+  end
+
+  def self.free(wanted)
+    others = unowned
+    unset = others.reject { |item| ($PokemonGlobal.tm_moves || {}).has_key?(item) }
+    others = unset unless unset.empty?
+    others.include?(wanted) ? wanted : others[rand(others.size)]
   end
 
   def self.draw
@@ -65,6 +87,13 @@ module ZMachines
   end
 
   def self.install_hooks
+    class << RandomizedChallenge
+      alias_method :z_machines_random_tm, :random_tm
+      def random_tm
+        return z_machines_random_tm unless ZMachines.on?
+        ZMachines.lacking || random_item(false, true)
+      end
+    end
     class << Kernel
       alias_method :z_machines_item_ball, :pbItemBall
       def pbItemBall(item, quantity = 1)

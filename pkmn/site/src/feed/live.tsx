@@ -11,7 +11,7 @@ import { type BattleEnding, type ChoicePlace, type FeedKind, type FeedPost, type
 import { locale, messages } from "../../shared/i18n";
 import { gameItemLabel, MINI_SETA, mintNature } from "../../shared/items";
 import { GIFT, KIND_ICON, Pixel } from "./art";
-import { GameSprite } from "@/components/pc/bag";
+import { GameSprite, TmIcon } from "@/components/pc/bag";
 import { GameIconsProvider, useGameIcons } from "@/lib/item-icons";
 import { EGG_SPECIES, itemOf, megaOf, picturesOf, speciesOf } from "./dex";
 import { MonImage } from "./mon";
@@ -586,10 +586,11 @@ function StoneIcon({ item }: { item: string }) {
   );
 }
 
-function GiftItemArt({ item }: { item: string }) {
+function GiftItemArt({ item, move }: { item: string; move?: string }) {
   const icons = useGameIcons();
   const at = icons?.at[item];
   if (icons === undefined) return null;
+  if (move) return <TmIcon type={Dex.moves.get(move).type} className="size-20" />;
   if (icons && at) return <GameSprite icons={icons} at={at} scale={4} />;
   const known = itemOf(item);
   if (known.exists) {
@@ -912,7 +913,7 @@ function Scene({ post }: { post: FeedPost }) {
     return (
       <span className="absolute inset-0 grid place-items-center">
         <GameIconsProvider game={post.series.gameId}>
-          <GiftItemArt item={event.data.item} />
+          <GiftItemArt item={event.data.item} move={post.item?.moveNameEn} />
         </GameIconsProvider>
       </span>
     );

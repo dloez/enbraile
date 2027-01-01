@@ -110,7 +110,7 @@ export const t = messages({
     },
     moves: {
       lists: "Abilities and level-up moves are random, but the same for every Pokémon of a species in your game.",
-      tms: "Each TM you find teaches a random move, which never changes afterwards. You never find a TM you already have.",
+      tms: "Each TM you find teaches a random move, which never changes afterwards. You never find a TM you already have: there are 358, 250 more than in Pokémon Z.",
       ohko: "Fissure, Sheer Cold, Guillotine and Horn Drill never come up, for you or for trainers. Only Metronome can still call one.",
       trainerMoves: "Trainers only use official moves from generations 1 to 7. Where Pokémon Z gives one of them another move, such as Cargagresión, that Pokémon uses one from its own random list instead.",
       trainerRandom: (from: number) => `${from > 0 ? `Once you have ${from} badges, trainers' moves are random` : "Trainers' moves are random"}. They are drawn when you first meet the team and stay the same if you come back with the same badges.`,
@@ -500,7 +500,7 @@ export const t = messages({
     },
     moves: {
       lists: "Las habilidades y los movimientos por nivel son aleatorios, pero iguales para todos los Pokémon de una misma especie en tu partida.",
-      tms: "Cada MT que encuentras enseña un movimiento aleatorio, que ya no cambia. Nunca te sale una MT que ya tengas.",
+      tms: "Cada MT que encuentras enseña un movimiento aleatorio, que ya no cambia. Nunca te sale una MT que ya tengas: hay 358, 250 más que en Pokémon Z.",
       ohko: "Fisura, Frío Polar, Guillotina y Perforador no salen nunca, ni a ti ni a los entrenadores. Solo Metrónomo puede llegar a usar uno.",
       trainerMoves: "Los entrenadores solo usan movimientos oficiales de las generaciones 1 a 7. Si Pokémon Z le da a uno de sus Pokémon otro movimiento, como Cargagresión, ese Pokémon usa en su lugar uno de su propia lista aleatoria.",
       trainerRandom: (from: number) => `${from > 0 ? `Desde que tienes ${from} medallas, los movimientos de los entrenadores son aleatorios` : "Los movimientos de los entrenadores son aleatorios"}. Se sortean la primera vez que te encuentras con el equipo y no cambian si vuelves con las mismas medallas.`,

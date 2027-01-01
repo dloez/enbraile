@@ -289,6 +289,7 @@ module ZPackage
   end
 
   def self.find_machines
+    ZMoreMachines.install
     ZMachines.install
   rescue Exception => error
     log_exception("found TMs", error)
@@ -325,6 +326,7 @@ module ZPackage
 
   def self.enforce_nuzlocke
     ZNuzlocke.install
+    ZGrey.install
   rescue Exception => error
     log_exception("nuzlocke", error)
     raise sprintf(NUZLOCKE_ERROR, error.message)

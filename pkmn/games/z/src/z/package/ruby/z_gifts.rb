@@ -13,6 +13,8 @@ module ZGifts
   NO_MOVE = "the game has no such move"
   NO_ABILITY = "the game has no such ability"
   NO_NATURE = "the game has no such nature"
+  HAS_MOVE = "a TM of theirs already teaches that move"
+  NO_MACHINE = "the player has every TM"
   NO_BAG_ROOM = "no room in the Bag"
   NO_ROOM = "no room in the party or the PC"
   NO_PC_ROOM = "no room in the PC, where one above the line goes"
@@ -28,7 +30,8 @@ module ZGifts
   def self.gift?(action)
     case action["kind"]
     when ITEM
-      action["item"].is_a?(String) && action["count"].is_a?(Integer) && action["count"] > 0
+      action["item"].is_a?(String) && action["count"].is_a?(Integer) && action["count"] > 0 &&
+        (action["move"].nil? || action["move"].is_a?(String))
     when POKEMON
       action["species"].is_a?(String) && action["form"].is_a?(Integer) && action["level"].is_a?(Integer) &&
         action["level"].between?(1, PBExperience::MAXLEVEL) && action["moves"].is_a?(Array) &&
@@ -58,16 +61,33 @@ module ZGifts
   def self.give_item(action)
     item = constant(PBItems, action["item"])
     return NO_ITEM unless item
+    return give_machine(action, item) if ZMachines.machine?(item)
     count = action["count"]
     return NO_BAG_ROOM unless $PokemonBag.pbCanStore?(item, count)
-    ZRewards.teach_listed(item)
-    name = ZRewards.item_text(item)
+    name = PBItems.getName(item)
     ZActions.announce(sprintf(ITEM_NOTICE, count > 1 ? "#{name} ×#{count}" : name))
     ZActions.taken(action) do
       $PokemonBag.pbStoreItem(item, count)
       ZSync.gifted_item(action["id"], item, count)
     end
     ZPackage.log("admin action #{action['id']}: #{action['item']} x#{count} given, #{$PokemonBag.pbQuantity(item)} in the Bag")
+    nil
+  end
+
+  def self.give_machine(action, wanted)
+    move = action["move"] ? constant(PBMoves, action["move"]) : ZRewards.listed_move(wanted)
+    return NO_MOVE unless move
+    return HAS_MOVE if check_tm_move_in_bag(move)
+    item = ZMachines.free(wanted)
+    return NO_MACHINE unless item
+    ZMachines.teach_move(item, move)
+    ZActions.announce(sprintf(ITEM_NOTICE, "#{PBItems.getName(item)} (#{PBMoves.getName(move)})"))
+    ZActions.taken(action) do
+      $PokemonBag.pbStoreItem(item, 1)
+      ZSync.gifted_item(action["id"], item, 1)
+    end
+    ZPackage.log("admin action #{action['id']}: #{action['item']} given as #{getConstantName(PBItems, item)} with " \
+                 "#{getConstantName(PBMoves, move) rescue move}")
     nil
   end
 
