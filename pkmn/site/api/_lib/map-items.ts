@@ -1,5 +1,6 @@
 import { Worker } from "node:worker_threads";
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import type { ModdedDex } from "@pkmn/dex";
 import { Hono } from "hono";
 import { z } from "zod";
 import { TRAINER_KIND, trainerData } from "../../shared/feed.js";
@@ -271,6 +272,52 @@ async function reachGraphOf(gameId: string | null): Promise<ReachGraph | null> {
   return read.mapReach;
 }
 
+async function tradedSpecies(gameId: string | null, maps: ItemMap[]): Promise<Map<string, string>> {
+  const asked = [...new Set(maps.flatMap((map) => map.spots.flatMap((spot) => (spot.kind === "trade" ? (spot.asks?.species ?? []).map(({ id }) => id) : []))))];
+  const ids = new Map(asked.map((id) => [id.toLowerCase().replace(/[^a-z0-9]/g, ""), id]));
+  if (!gameId || !asked.length) return ids;
+  const [row] = await db
+    .select({
+      forms: sql<string>`(select json_group_array(json_array(form.value ->> 'showdown', species.value ->> 'id')) from json_each(${game.dex}, '$.species') species, json_each(species.value, '$.forms') form where form.value ->> 'showdown' is not null and species.value ->> 'id' in (select value from json_each(${JSON.stringify(asked)})))`,
+    })
+    .from(game)
+    .where(eq(game.id, gameId));
+  for (const [showdown, id] of row ? heldForms.parse(JSON.parse(row.forms)) : []) ids.set(showdown, id);
+  return ids;
+}
+
+const heldForms = z.array(z.tuple([z.string(), z.string()]));
+
+const livingPokemon = z.array(z.object({ species: z.string(), gender: z.string().nullable() })).catch([]);
+
+const LAST_GEN = 7;
+
+function stepsTo(dex: ModdedDex, from: string, gender: string | null, target: string): number | null {
+  const start = dex.species.get(dex.species.get(from).baseSpecies);
+  let stage = dex.species.get(target);
+  for (let steps = 0; stage.exists; steps += 1) {
+    if (stage.id === start.id) return steps || null;
+    if (!stage.prevo || stage.gen > LAST_GEN || (stage.gender && stage.gender !== gender)) return null;
+    stage = dex.species.get(dex.species.get(stage.prevo).baseSpecies);
+  }
+  return null;
+}
+
+function evolvableOf(dex: ModdedDex, living: z.infer<typeof livingPokemon>, asked: Iterable<string>, held: ReadonlySet<string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const id of asked) {
+    if (held.has(id)) continue;
+    const nearest = living
+      .flatMap(({ species, gender }) => {
+        const steps = stepsTo(dex, species, gender, id);
+        return steps === null ? [] : [{ species, steps }];
+      })
+      .sort((a, b) => a.steps - b.steps)[0];
+    if (nearest) out[id] = dex.species.get(nearest.species).name;
+  }
+  return out;
+}
+
 const reachState = syncState.pick({ at: true, visited: true });
 
 const bagNames = z.array(z.object({ item: z.string(), quantity: z.number() }).loose()).catch([]);
@@ -291,6 +338,7 @@ async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Prom
       at: sql<string | null>`${playerState.state} -> '$.at'`,
       visited: sql<string | null>`${playerState.state} -> '$.visited'`,
       items: sql<string | null>`${playerState.state} -> '$.items'`,
+      living: sql<string>`(select json_group_array(json_object('species', value ->> 'species', 'gender', value ->> 'gender')) from json_each(${playerState.state}, '$.pokemon'))`,
     })
     .from(seriesPlayer)
     .innerJoin(user, eq(user.id, seriesPlayer.userId))
@@ -307,10 +355,14 @@ async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Prom
     bag: bagNames.parse(parse(player.items) ?? []).reduce<Record<string, number>>((held, { item, quantity }) => ({ ...held, [item]: (held[item] ?? 0) + quantity }), {}),
   }));
   const graph = tracked ? await reachGraphOf(row.gameId) : null;
+  const traded = await tradedSpecies(row.gameId, maps);
+  const dex = traded.size ? (await import("../../shared/dex.js")).dexFor(9) : null;
   const switchless = read.some(({ state }) => state?.success && !state.data.selfSwitches.length && !state.data.switches.length);
   const fought = switchless ? await foughtBy(row.id) : new Map<string, Fought>();
   return read.flatMap(({ player, used, badges, state, place, bag }) => {
     if (!used.success) return [];
+    const living = livingPokemon.parse(parse(player.living));
+    const tradeable = new Set(living.flatMap(({ species }) => traded.get(species) ?? []));
     const out: MapTrainer = {
       id: player.id,
       name: player.name,
@@ -318,6 +370,7 @@ async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Prom
       stateAt: player.stateAt.toISOString(),
       ...(badges.success ? { badges: badges.data.filter(Boolean).length } : {}),
       used: used.data,
+      ...(dex ? { tradeable: [...tradeable], evolvable: evolvableOf(dex, living, new Set(traded.values()), tradeable) } : {}),
     };
     if (!state?.success) return [out];
     const held = { selfSwitches: new Set(state.data.selfSwitches), switches: new Set(state.data.switches), variables: state.data.variables, visited: new Set(place.success ? place.data.visited : []) };

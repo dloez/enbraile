@@ -92,6 +92,8 @@ export const mapTrainer = z.object({
   waiting: z.array(z.string()).optional(),
   reach: z.object({ maps: z.array(z.int()), cut: z.array(z.string()) }).optional(),
   stateAt: z.string().optional(),
+  tradeable: z.array(z.string()).optional(),
+  evolvable: z.record(z.string(), z.string()).optional(),
 });
 
 export const mapProgress = z.object({ trainers: z.array(mapTrainer) });

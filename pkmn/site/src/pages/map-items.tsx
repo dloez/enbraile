@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router"
 import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, CircleDot, Coins, KeyRound, Lock, Orbit, SlidersHorizontal, Crown, DoorClosed, Eye, Flag, Gift, type LucideIcon, PawPrint, Puzzle, ScrollText, ShoppingBag, Skull, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fieldClass, Segmented } from "@/components/controls";
+import { MapTrades, type TradeRow } from "@/components/map-trades";
 import { toolPage } from "@/components/page";
 import { MapItemsFrame } from "@/components/page-frames";
 import { SelectField } from "@/components/select-field";
@@ -85,6 +86,10 @@ const t = messages({
     unused: "Unused",
     search: "Search maps and objects",
     maps: "Maps",
+    trades: "Trades",
+    list: "List",
+    tradeCount: (held: number, all: number) => `${held} of ${all} trades possible with the PC`,
+    tradesIn: (count: number) => `${count} ${count === 1 ? "trade" : "trades"}`,
     noMatch: "No map matches",
     at: (x: number, y: number) => `${x}, ${y}`,
     board: (name: string) => `The map of ${name}`,
@@ -175,6 +180,10 @@ const t = messages({
     unused: "Sin usar",
     search: "Busca mapas y objetos",
     maps: "Mapas",
+    trades: "Intercambios",
+    list: "Lista",
+    tradeCount: (held: number, all: number) => `${held} de ${all} intercambios posibles con el PC`,
+    tradesIn: (count: number) => `${count} ${count === 1 ? "intercambio" : "intercambios"}`,
     noMatch: "Ningún mapa coincide",
     at: (x: number, y: number) => `${x}, ${y}`,
     board: (name: string) => `El mapa de ${name}`,
@@ -216,6 +225,8 @@ const t = messages({
 });
 
 const FROM = "/series/$number/items";
+
+const TRADES_ONLY: ReadonlySet<MapSpotKind> = new Set(["trade"]);
 
 const PLACE_KINDS: readonly MapSpotKind[] = ["mart", "service"];
 
@@ -325,6 +336,7 @@ type Mode = "now" | "plan" | "all";
 
 type PinState = "open" | "waiting" | "done" | "gone";
 
+type Focus = { map: number; key: string; at: number };
 
 const FRESH = 10 * 60_000;
 
@@ -585,7 +597,7 @@ function MapView({
   src: string | null;
   pins: Pin[];
   picked: string | null;
-  focus: { key: string; at: number } | null;
+  focus: Focus | null;
   stateOf: (pin: Pin) => PinState;
   onPick: (key: string) => void;
   onBack: () => void;
@@ -600,6 +612,7 @@ function MapView({
   const width = map.width * MAP_ART_TILE;
   const height = map.height * MAP_ART_TILE;
   const fitScale = box.w > 0 && box.h > 0 ? Math.min(box.w / width, box.h / height) : 1;
+  const ready = box.w > 0 && box.h > 0;
   const least = Math.min(fitScale, 1) / 2;
 
   useLayoutEffect(() => {
@@ -652,13 +665,13 @@ function MapView({
   latest.current = { pins, box };
 
   useEffect(() => {
-    if (!focus) return;
+    if (!focus || focus.map !== map.id || !ready) return;
     const { pins: held, box: size } = latest.current;
     const pin = held.find((one) => one.key === focus.key);
     if (!pin) return;
     fitted.current = false;
     setView((now) => ({ ...now, x: size.w / 2 - (pin.x + 0.5) * MAP_ART_TILE * now.scale, y: size.h / 2 - (pin.y + 0.5) * MAP_ART_TILE * now.scale }));
-  }, [focus]);
+  }, [focus, map.id, ready]);
 
   const local = (event: ReactPointerEvent) => {
     const rect = board.current!.getBoundingClientRect();
@@ -792,19 +805,22 @@ export function MapItemsPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [saved] = useState(() => readView(number));
-  const [shown, setShown] = useState<ReadonlySet<MapSpotKind>>(() => new Set(MAP_SPOT_KINDS.filter((kind) => (saved ? !saved.hidden.includes(kind) : !isPlace(kind)))));
-  const [wildShown, setWildShown] = useState(saved?.wild ?? true);
+  const [trading, setTrading] = useState(false);
+  const [kindsShown, setShown] = useState<ReadonlySet<MapSpotKind>>(() => new Set(MAP_SPOT_KINDS.filter((kind) => (saved ? !saved.hidden.includes(kind) : !isPlace(kind)))));
+  const [wildPicked, setWildShown] = useState(saved?.wild ?? true);
   const [chosenTrainer, setChosenTrainer] = useState<string | null>(saved?.trainer ?? null);
   const [leftOnly, setLeftOnly] = useState(saved?.hideDone ?? false);
   const [view, setView] = useState<Mode | null>(saved?.view ?? null);
   const [planStage, setPlanStage] = useState<number | null>(saved?.stage ?? null);
 
   useEffect(() => {
-    writeView(number, { view, hidden: MAP_SPOT_KINDS.filter((kind) => !shown.has(kind)), wild: wildShown, hideDone: leftOnly, trainer: chosenTrainer, stage: planStage });
-  }, [number, view, shown, wildShown, leftOnly, chosenTrainer, planStage]);
+    writeView(number, { view, hidden: MAP_SPOT_KINDS.filter((kind) => !kindsShown.has(kind)), wild: wildPicked, hideDone: leftOnly, trainer: chosenTrainer, stage: planStage });
+  }, [number, view, kindsShown, wildPicked, leftOnly, chosenTrainer, planStage]);
+  const shown = trading ? TRADES_ONLY : kindsShown;
+  const wildShown = wildPicked && !trading;
   const [now, setNow] = useState(() => new Date());
   const [picked, setPicked] = useState<{ map: number; key: string } | null>(null);
-  const [focus, setFocus] = useState<{ key: string; at: number } | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
   const [viewing, setViewing] = useState(chosen !== undefined);
 
   useEffect(() => {
@@ -866,9 +882,9 @@ export function MapItemsPage() {
   const stages = useMemo(() => STRETCHES.filter((held) => (page?.maps ?? []).some((map) => map.gym === held)), [page]);
   const nextStage = trainer?.badges === undefined || !stages.length ? null : stretchOfBadges(trainer.badges);
   const wanted: Mode = view ?? (trainer?.you ? "now" : "all");
-  const mode: Mode = (wanted === "now" && !trainer) || (wanted === "plan" && !stages.length) ? "all" : wanted;
+  const mode: Mode = trading || (wanted === "now" && !trainer) || (wanted === "plan" && !stages.length) ? "all" : wanted;
   const stage = mode === "now" ? nextStage : mode === "plan" ? (planStage ?? nextStage ?? stages[0] ?? null) : null;
-  const hideSettled = mode === "now" || (trainer !== null && leftOnly);
+  const hideSettled = !trading && (mode === "now" || (trainer !== null && leftOnly));
   const reach = mode === "now" ? (trainer?.reach ?? null) : null;
   const reachMaps = useMemo(() => (reach ? new Set(reach.maps) : null), [reach]);
   const cutSet = useMemo(() => new Set(reach?.cut ?? []), [reach]);
@@ -910,6 +926,23 @@ export function MapItemsPage() {
       .filter(({ map }) => !words || fold(searchText(map)).includes(words));
   }, [page, query, shown, tracked, stateOf, keep, wildKept, stage, reachable]);
   const groups = useMemo(() => groupsOf(listed), [listed]);
+  const hasTrades = useMemo(() => (page?.maps ?? []).some((map) => map.spots.some((spot) => spot.kind === "trade" && spot.asks?.species?.length)), [page]);
+  const trades = useMemo((): TradeRow[] => {
+    if (!trading) return [];
+    const words = fold(query.trim());
+    const held = new Set(trainer?.tradeable ?? []);
+    return groups.flatMap(({ place, rows }) =>
+      rows.flatMap(({ map }) =>
+        pinsOf(map).flatMap((pin) => {
+          if (pin.spot.kind !== "trade") return [];
+          const where = [...new Set([map.name, map.area, map.place].filter((name) => name !== null))];
+          return (pin.spot.asks?.species ?? [])
+            .filter((asked) => !words || fold([asked.name, speciesName(asked), ...where].join(" ")).includes(words))
+            .map((asked) => ({ map: map.id, pin: pin.key, species: asked.id, name: speciesName(asked), where: map.name === place ? place : `${place} · ${map.name}`, state: stateOf(pin), held: held.has(asked.id), from: trainer?.evolvable?.[asked.id] ?? null }));
+        }),
+      ),
+    );
+  }, [trading, groups, query, trainer, stateOf]);
 
   const map = useMemo(() => {
     const found = listed.find((held) => held.map.id === chosen);
@@ -965,8 +998,11 @@ export function MapItemsPage() {
       pinsOf(held, stage).some((pin) => pin.done !== null && shown.has(pin.spot.kind) && tracked && !settled(stateOf(pin))),
   ).length;
   const shownCount = listed.reduce((sum, row) => sum + row.count, 0);
-  const summary =
-    mode === "now"
+  const summary = trading
+    ? trainer?.tradeable
+      ? t.tradeCount(trades.filter((row) => (row.held || row.from !== null) && !settled(row.state)).length, trades.length)
+      : t.tradesIn(trades.length)
+    : mode === "now"
       ? t.toDo(shownCount, listed.length)
       : tracked
         ? t.tally(
@@ -988,11 +1024,17 @@ export function MapItemsPage() {
   const pickRow = (key: string) => {
     if (!map) return;
     setPicked({ map: map.id, key });
-    setFocus({ key, at: Date.now() });
+    setFocus({ map: map.id, key, at: Date.now() });
   };
   const pick = (id: number) => {
     setViewing(true);
+    setFocus(null);
     void navigate({ to: FROM, params: { number }, search: { map: id }, replace: true });
+  };
+  const pickTrade = (row: TradeRow) => {
+    pick(row.map);
+    setPicked({ map: row.map, key: row.pin });
+    setFocus({ map: row.map, key: row.pin, at: Date.now() });
   };
   const todoKinds = kinds.filter((kind) => !isPlace(kind));
   const everything = todoKinds.every((kind) => shown.has(kind)) && (wildMaps.length === 0 || wildShown);
@@ -1081,17 +1123,31 @@ export function MapItemsPage() {
                 )}
               </div>
             )}
-            <Segmented
-              label={t.view}
-              value={mode}
-              onChange={setView}
-              options={[
-                { value: "now" as const, label: t.modeNow, disabled: !trainer },
-                { value: "plan" as const, label: t.modePlan, disabled: !stages.length },
-                { value: "all" as const, label: t.modeAll },
-              ]}
-              className="w-full"
-            />
+            {hasTrades && (
+              <Segmented
+                label={t.list}
+                value={trading ? "trades" : "maps"}
+                onChange={(next) => setTrading(next === "trades")}
+                options={[
+                  { value: "maps" as const, label: t.maps },
+                  { value: "trades" as const, label: t.trades },
+                ]}
+                className="w-full"
+              />
+            )}
+            {!trading && (
+              <Segmented
+                label={t.view}
+                value={mode}
+                onChange={setView}
+                options={[
+                  { value: "now" as const, label: t.modeNow, disabled: !trainer },
+                  { value: "plan" as const, label: t.modePlan, disabled: !stages.length },
+                  { value: "all" as const, label: t.modeAll },
+                ]}
+                className="w-full"
+              />
+            )}
             {mode === "plan" && stage !== null && (
               <SelectField
                 label={t.stage}
@@ -1113,75 +1169,81 @@ export function MapItemsPage() {
                   className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint"
                 />
               </label>
-              <KindFilter
-                kinds={kinds}
-                counts={counts}
-                shown={shown}
-                onToggle={toggle}
-                progress={progress}
-                wildUsed={wildUsed}
-                wild={wildMaps.length}
-                left={trainer && mode !== "now" ? { on: leftOnly, set: setLeftOnly, maps: leftMaps, tracked } : null}
-                wildShown={wildShown}
-                onWild={toggleWild}
-                onAll={() => {
-                  showAll();
-                  setLeftOnly(false);
-                }}
-              />
+              {!trading && (
+                <KindFilter
+                  kinds={kinds}
+                  counts={counts}
+                  shown={shown}
+                  onToggle={toggle}
+                  progress={progress}
+                  wildUsed={wildUsed}
+                  wild={wildMaps.length}
+                  left={trainer && mode !== "now" ? { on: leftOnly, set: setLeftOnly, maps: leftMaps, tracked } : null}
+                  wildShown={wildShown}
+                  onWild={toggleWild}
+                  onAll={() => {
+                    showAll();
+                    setLeftOnly(false);
+                  }}
+                />
+              )}
             </div>
             <p aria-live="polite" className="m-0 text-sm font-bold text-muted-foreground tabular-nums">
               {summary}
             </p>
           </div>
-          <ul className="m-0 flex min-h-48 flex-1 list-none flex-col overflow-y-auto border-t-3 p-1.5">
-            {listed.length === 0 && <li className="px-2 py-3 text-muted-foreground">{t.noMatch}</li>}
-            {groups.map((group) => {
-              const lone = group.rows.length === 1 && group.rows[0]!.map.name === group.place;
-              return (
-                <li key={group.place}>
-                  {!lone && <p className="m-0 px-2 pt-2.5 pb-0.5 text-sm font-bold tracking-wide text-muted-foreground uppercase">{group.place}</p>}
-                  <ul className={cn("m-0 list-none p-0", !lone && "ml-2 border-l-2 border-cell pl-1")}>
-                    {group.rows.map(({ map: held, count, once, left, nth, wild }) => (
-                      <li key={held.id}>
-                        <button
-                          type="button"
-                          aria-current={held.id === map?.id ? "true" : undefined}
-                          onClick={() => pick(held.id)}
-                          className={cn(
-                            "flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-cell focus-visible:ring-3 focus-visible:ring-ring/50",
-                            held.id === map?.id && "bg-accent",
-                          )}
-                        >
-                          <span className="min-w-0 flex-1">
-                            <MapName map={held} nth={nth} />
-                          </span>
-                          {trainer && wild && !used.has(held.id) && (
-                            <span title={t.unused} className="relative size-2 flex-none rounded-full bg-primary">
-                              <span className="sr-only">{t.unused}</span>
+          {trading ? (
+            <MapTrades rows={trades} trainer={trainer?.tradeable ? trainer : null} picked={picked} onPick={pickTrade} />
+          ) : (
+            <ul className="m-0 flex min-h-48 flex-1 list-none flex-col overflow-y-auto border-t-3 p-1.5">
+              {listed.length === 0 && <li className="px-2 py-3 text-muted-foreground">{t.noMatch}</li>}
+              {groups.map((group) => {
+                const lone = group.rows.length === 1 && group.rows[0]!.map.name === group.place;
+                return (
+                  <li key={group.place}>
+                    {!lone && <p className="m-0 px-2 pt-2.5 pb-0.5 text-sm font-bold tracking-wide text-muted-foreground uppercase">{group.place}</p>}
+                    <ul className={cn("m-0 list-none p-0", !lone && "ml-2 border-l-2 border-cell pl-1")}>
+                      {group.rows.map(({ map: held, count, once, left, nth, wild }) => (
+                        <li key={held.id}>
+                          <button
+                            type="button"
+                            aria-current={held.id === map?.id ? "true" : undefined}
+                            onClick={() => pick(held.id)}
+                            className={cn(
+                              "flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-cell focus-visible:ring-3 focus-visible:ring-ring/50",
+                              held.id === map?.id && "bg-accent",
+                            )}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <MapName map={held} nth={nth} />
                             </span>
-                          )}
-                          {mode === "now" ? (
-                            count > 0 && <span className="text-sm font-bold text-primary tabular-nums">{count}</span>
-                          ) : left !== null && once > 0 ? (
-                            left === 0 ? (
-                              <Check aria-label={t.allDone} className="size-4 flex-none text-muted-foreground" />
-                            ) : (
-                              <span title={t.left(left)} className="text-sm font-bold text-primary tabular-nums">
-                                {left}
+                            {trainer && wild && !used.has(held.id) && (
+                              <span title={t.unused} className="relative size-2 flex-none rounded-full bg-primary">
+                                <span className="sr-only">{t.unused}</span>
                               </span>
-                            )
-                          ) : (
-                            count > 0 && <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
-                          )}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              );
-            })}
-          </ul>
+                            )}
+                            {mode === "now" ? (
+                              count > 0 && <span className="text-sm font-bold text-primary tabular-nums">{count}</span>
+                            ) : left !== null && once > 0 ? (
+                              left === 0 ? (
+                                <Check aria-label={t.allDone} className="size-4 flex-none text-muted-foreground" />
+                              ) : (
+                                <span title={t.left(left)} className="text-sm font-bold text-primary tabular-nums">
+                                  {left}
+                                </span>
+                              )
+                            ) : (
+                              count > 0 && <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </aside>
         <section
           aria-labelledby={map ? "map-title" : undefined}
