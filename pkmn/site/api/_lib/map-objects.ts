@@ -392,7 +392,7 @@ function questSpot(pages: Page[], quest: ZQuest): ObjectSpot | null {
 function storySpot(pages: Page[], scene: ZScene): ObjectSpot | null {
   if (!pages.length) return null;
   const label = pages.map(speakerOf).find((name) => name !== undefined && name !== UNKNOWN);
-  return { kind: "story", ...(label ? { label } : {}), done: scene.done, source: "switch" in scene.done ? "switch" : "variable", openedBy: [scene.after ?? { switches: [], variable: null }], gone: [] };
+  return { kind: "story", ...(label ? { label } : {}), done: scene.done, source: "self" in scene.done ? "self" : "switch" in scene.done ? "switch" : "variable", openedBy: [scene.after ?? { switches: [], variable: null }], gone: [] };
 }
 
 export function objectOfEvent(pages: Page[], map: number, event: number): ObjectSpot | null {
