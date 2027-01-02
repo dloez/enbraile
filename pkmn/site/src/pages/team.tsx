@@ -1,6 +1,6 @@
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ClipboardCheck, ClipboardCopy, CopyPlus, Ellipsis, Lock, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ClipboardCheck, ClipboardCopy, CopyPlus, Ellipsis, Lock, Monitor, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { toolPage } from "@/components/page";
 import { MiniSeta } from "@/components/pc/bag";
@@ -38,7 +38,7 @@ import { asSet, holding, type Held } from "@/teams/summary";
 import { EMPTY_SHEET, formatMoney, freeCount, giveItem, isFree, lastFilled, moneyLeft, natureFrom, overspentOn, ownMon, ownOf, paysAbility, paysNature, putFree, putMember, removeMember, resized, setAbility, setNickname, setasLeft, setFree, setMove, setNature, spreadShown, takeItem, usedBy, PICK_SIZE, TEAM_SIZE, TEAM_SIZES, type Slots, type Stocks } from "@/teams/team";
 import { analysedSlots, filledAt, loadPick, pickedOf, savePick, togglePicked, type Pick, type Scope } from "@/teams/pick";
 import { ANY_POKEMON, showdownTeam } from "@/teams/showdown";
-import { hasToggle, teamDone, teamKind, teamMade, teamPage, teamName, NICKNAME_MAX, type TeamLeague, type TeamPage, type TeamSource, type TeamSourceRow } from "../../shared/team";
+import { hasToggle, teamDone, teamKind, teamMade, teamPage, teamName, NICKNAME_MAX, type TeamLeague, type TeamPage, type TeamRival, type TeamSource, type TeamSourceRow } from "../../shared/team";
 import { PixelIcon } from "@/components/pixel-icon";
 import { baseTotal, speciesTags } from "../../shared/dex";
 import { describeMember } from "../../shared/species";
@@ -110,6 +110,9 @@ const t = messages({
     round: (n: number) => `League round ${n}`,
     unlock: "Unlock",
     clone: "Clone",
+    rivalPc: "Rival's PC",
+    rivalAt: (name: string, milestone: string) => `${name}'s PC at ${milestone}`,
+    rivalNotAt: (name: string, milestone: string) => `${name} has no PC at ${milestone} yet`,
     cloneTitle: "Copy it into a new team of yours to edit",
     fixedBy: (by: string | null, at: string) => (by ? `Fixed by ${by} · ${at}` : `Fixed · ${at}`),
     fixTitle: "An admin's change to its members while it stays locked",
@@ -181,6 +184,9 @@ const t = messages({
     round: (n: number) => `Ronda de liga ${n}`,
     unlock: "Desbloquear",
     clone: "Clonar",
+    rivalPc: "PC del rival",
+    rivalAt: (name: string, milestone: string) => `PC de ${name} en ${milestone}`,
+    rivalNotAt: (name: string, milestone: string) => `${name} aún no tiene PC en ${milestone}`,
     cloneTitle: "Cópialo en un equipo nuevo tuyo para editarlo",
     fixedBy: (by: string | null, at: string) => (by ? `Corregido por ${by} · ${at}` : `Corregido · ${at}`),
     fixTitle: "Un cambio de un administrador en sus miembros sin desbloquearlo",
@@ -757,6 +763,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
               onDone={onReload}
             />
           )}
+          {page.rival && page.league?.kind === "round" && <RivalPc rival={page.rival} series={page.league.series} milestone={page.league.milestone} />}
           <CopyButton slots={slots} stocks={stocks} level={page.battleLevel} />
           <CompareStatsButton gen={pool.gen} sources={[{ kind: "team", id: page.id, name, slots, stocks }]} start="all" disabled={filledAt(slots).length === 0} />
           {page.canClone && <CloneButton id={page.id} />}
@@ -968,6 +975,27 @@ function LockedBadge({ league }: { league: TeamLeague | null }) {
       </Link>
     );
   return <span className={LOCKED_BADGE}>{body}</span>;
+}
+
+function RivalPc({ rival, series, milestone }: { rival: TeamRival; series: number; milestone: string }) {
+  const className = "min-h-12";
+  const body = (
+    <>
+      <Monitor className="size-4" aria-hidden="true" />
+      {t.rivalPc}
+    </>
+  );
+  if (!rival.reached)
+    return (
+      <Button disabled title={t.rivalNotAt(rival.name, milestone)} className={className}>
+        {body}
+      </Button>
+    );
+  return (
+    <Link to="/players/$player/series/$number/pc" params={{ player: rival.id, number: String(series) }} search={{ snapshot: milestone }} title={t.rivalAt(rival.name, milestone)} className={buttonVariants({ className })}>
+      {body}
+    </Link>
+  );
 }
 
 const FOLD_AFTER = 3;

@@ -185,12 +185,17 @@ export const droppedMember = z.object({ species: id, nickname: z.string().nullab
 
 export type DroppedMember = z.infer<typeof droppedMember>;
 
+export const teamRival = z.object({ id: z.string(), name: z.string(), reached: z.boolean() });
+
+export type TeamRival = z.infer<typeof teamRival>;
+
 export const teamPage = z.object({
   id: z.string(),
   name: z.string(),
   owner: person,
   mine: z.boolean(),
   league: teamLeague.nullable(),
+  rival: teamRival.nullable(),
   lockedAt: z.string().nullable(),
   canEdit: z.boolean(),
   canLock: z.boolean(),

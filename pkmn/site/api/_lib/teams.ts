@@ -23,6 +23,7 @@ import {
   teamKind,
   type TeamLeague,
   type TeamPage,
+  type TeamRival,
   type TeamRow,
   type TeamSlots,
   type TeamSourceRow,
@@ -804,6 +805,21 @@ async function roundTeams(ids: readonly string[], reader: Viewer): Promise<Map<s
   );
 }
 
+async function rivalOf(match: string | null, ownerId: string, reader: Viewer): Promise<TeamRival | null> {
+  if (!match) return null;
+  const [rival] = await db
+    .select({
+      id: user.id,
+      name: user.name,
+      reached: sql<boolean>`exists (select 1 from ${snapshot} inner join ${save} on ${save.id} = ${snapshot.saveId} where ${snapshot.milestoneId} = ${leagueRound.milestoneId} and ${save.userId} = ${user.id})`.mapWith(Boolean),
+    })
+    .from(leagueMatch)
+    .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
+    .innerJoin(user, sql`${user.id} = iif(${leagueMatch.playerA} = ${ownerId}, ${leagueMatch.playerB}, ${leagueMatch.playerA})`)
+    .where(eq(leagueMatch.id, match));
+  return rival && rival.id !== reader.id ? rival : null;
+}
+
 async function namesOf(players: readonly string[]): Promise<Map<string, string>> {
   const unique = [...new Set(players)];
   return new Map(unique.length ? (await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, unique))).map((p) => [p.id, p.name]) : []);
@@ -999,6 +1015,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     owner: { id: row.ownerId, name: row.ownerName },
     mine,
     league,
+    rival: league?.kind === "round" ? await rivalOf(league.match, row.ownerId, reader) : null,
     lockedAt: row.lockedAt?.toISOString() ?? null,
     canEdit: mine && !locked,
     canLock: mine && !locked && (league?.kind === "tournament" || league?.kind === "round"),
