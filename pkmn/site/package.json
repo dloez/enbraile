@@ -23,7 +23,8 @@
     "draw-totals": "tsx scripts/draw-totals.ts",
     "mega-stones": "tsx scripts/mega-stones.ts",
     "legendaries": "tsx scripts/legendaries.ts",
-    "sprite-feet": "tsx scripts/sprite-feet.ts"
+    "sprite-feet": "tsx scripts/sprite-feet.ts",
+    "base-forms": "tsx scripts/base-forms.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1156.0",
