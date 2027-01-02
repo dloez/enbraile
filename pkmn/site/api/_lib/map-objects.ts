@@ -66,6 +66,7 @@ const SEALED_DOOR = /\$PokemonBag\.pbDeleteItem\(\s*(?::|PBItems::)LLAVEMERCURIC
 const RIDDLES = /\bpbTrainerBattle\(\s*PBTrainers::REYACERTIJOS\b/;
 const TAKES = /\$PokemonBag\.pbDeleteItem\(/;
 const ACTS = /\b(?:pbTrainerBattle|customTrainerBattle|tradeExpert|pbBossFight)\(|\$PokemonBag\.pbStoreItem\(/;
+const BLACKJACK = /\bBlackjack\b/;
 const MART = /\bpbPokemonMart\(/;
 const SERVICES: readonly [MapService, RegExp][] = [
   ["relearner", /\bpbRelearnMoveScreen\(/],
@@ -195,6 +196,10 @@ function speakerOf(page: Page): string | undefined {
     if (found) return found[1]!.trim();
   }
   return undefined;
+}
+
+function speaksOf(pages: Page[], pattern: RegExp): boolean {
+  return pages.some((page) => page.commands.some(({ code, params }) => code === TEXT && typeof params[0] === "string" && pattern.test(params[0])));
 }
 
 function distinct<T>(values: T[], key: (value: T) => string): T[] {
@@ -348,7 +353,7 @@ function found(pages: Page[]): Found | null {
   }
   if (person) {
     const item = firstScript(pages, GIVES_ITEM) ?? firstScript(pages, STORES_ITEM) ?? firstCommand(pages, (command) => command.code === CHANGE_ITEMS && command.params[1] === 0);
-    if (item) return { kind: "giftItem", ...item };
+    if (item) return { kind: "giftItem", ...item, ...(speaksOf(pages, BLACKJACK) ? { label: "Blackjack" } : {}) };
   }
   const mart = firstScript(pages, MART) ?? firstCommand(pages, (command) => command.code === SHOP);
   if (mart) return { kind: "mart", ...mart, repeatable: true };
